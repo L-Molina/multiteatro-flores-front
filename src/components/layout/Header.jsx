@@ -314,13 +314,22 @@ export default function Header() {
                         </Link>
                       ) : null}
                       {user.rol === ROLES.SUPERADMIN || user.rol === ROLES.DUENO ? (
-                        <Link
-                          className="px-4 py-2.5 text-sm text-on-surface hover:bg-[#133025] transition-colors"
-                          to="/admin/funciones"
-                          onClick={closeMenus}
-                        >
-                          Funciones y aforo
-                        </Link>
+                        <>
+                          <Link
+                            className="px-4 py-2.5 text-sm text-on-surface hover:bg-[#133025] transition-colors"
+                            to="/admin/funciones"
+                            onClick={closeMenus}
+                          >
+                            Funciones y aforo
+                          </Link>
+                          <Link
+                            className="px-4 py-2.5 text-sm text-on-surface hover:bg-[#133025] transition-colors"
+                            to="/admin/validar"
+                            onClick={closeMenus}
+                          >
+                            Validar entrada
+                          </Link>
+                        </>
                       ) : null}
                       <button
                         type="button"

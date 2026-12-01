@@ -477,9 +477,15 @@ export default function CheckoutPage() {
       setSuccess({
         id: compra.id,
         code: compra.codigo || `MTF-${compra.id}`,
-        codes: (compra.entradas || []).map((entrada) => ({
-          code: entrada.codigo,
-          seat: `${entrada.asiento?.fila || ''}${entrada.asiento?.numero || ''}`,
+        codes: (compra.entradas?.length
+          ? compra.entradas
+          : seats.map((seat) => ({ codigo: `MTF-${compra.id}`, asiento: null, seat }))
+        ).map((entrada, index) => ({
+          code: entrada.codigo || entrada.code || `MTF-${compra.id}-${index + 1}`,
+          seat:
+            entrada.asiento?.fila && entrada.asiento?.numero
+              ? `${entrada.asiento.fila}${entrada.asiento.numero}`
+              : entrada.seat || seats[index]?.replace('-', '') || '',
         })),
         email: compra.titular?.email || email,
         funcion: `${obra.titulo} • ${formatFecha(funcion.fecha, {

@@ -206,9 +206,9 @@ export function mapAsiento(asiento) {
   };
 }
 
-export function mapCompra(compra, entradas = []) {
+export function mapCompra(compra, entradasRaw = []) {
   if (!compra) return null;
-  const propias = entradas.filter(
+  const propias = entradasRaw.filter(
     (entrada) => Number(entrada.compra?.id) === Number(compra.id)
   );
   propias.sort(
@@ -252,9 +252,16 @@ export function mapCompra(compra, entradas = []) {
     ? formatearDni(dniCrudo)
     : dniCrudo;
 
+  const entradas = propias.map((entrada) => ({
+    ...entrada,
+    codigo: entrada.codigo || entrada.code || `MTF-${compra.id}`,
+  }));
+  const codigoCompra =
+    entradas[0]?.codigo || compra.codigo || compra.code || `MTF-${compra.id}`;
+
   return {
     id: Number(compra.id),
-    codigo: primera?.codigo || `MTF-${compra.id}`,
+    codigo: codigoCompra,
     creada: compra.fecha,
     estado,
     estadoBackend: compra.estado,
@@ -298,6 +305,6 @@ export function mapCompra(compra, entradas = []) {
     total,
     email: compra.usuario?.email || "",
     usuarioEmail: compra.usuario?.email || "",
-    entradas: propias,
+    entradas,
   };
 }

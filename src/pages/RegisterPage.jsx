@@ -169,7 +169,7 @@ export default function RegisterPage() {
 
   return (
     <div className="w-full max-w-6xl mx-auto px-4 sm:px-8 py-10 page-enter">
-      <div className="grid grid-cols-1  gap-8 items-start">
+      <div className="grid grid-cols-1 gap-8 items-start">
         <section className="flex flex-col gap-6 lg:top-28">
           <div className="flex flex-col gap-3">
             <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight leading-[1.1]">
