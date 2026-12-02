@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../api/client";
-import useAuth from "../hooks/useAuth";
+import { mapCompra } from "../api/mappers";
 import useCatalog from "../hooks/useCatalog";
 import useDocumentTitle from "../hooks/useDocumentTitle";
 import useToast from "../hooks/useToast";
@@ -38,16 +38,34 @@ function Dato({ label, children }) {
 
 export default function CompraDetallePage() {
   const { compraId } = useParams();
-  const { user } = useAuth();
-  const { getCompra, formatARS, formatFecha } = useCatalog();
-  const compraEncontrada = getCompra(compraId);
-  const compra =
-    compraEncontrada && compraEncontrada.usuarioEmail === user?.email
-      ? compraEncontrada
-      : null;
-  useDocumentTitle(compra ? `Compra ${compra.codigo}` : "Compra no encontrada");
+  const { formatARS, formatFecha } = useCatalog();
   const { message, tone, showToast } = useToast();
+  const [compra, setCompra] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [descargando, setDescargando] = useState(false);
+
+  useEffect(() => {
+    let activo = true;
+    setLoading(true);
+    setError("");
+    api
+      .get(`/compras/${compraId}`)
+      .then((data) => {
+        if (activo) setCompra(mapCompra(data));
+      })
+      .catch((e) => {
+        if (activo) setError(e?.message || "No pudimos cargar la compra.");
+      })
+      .finally(() => {
+        if (activo) setLoading(false);
+      });
+    return () => {
+      activo = false;
+    };
+  }, [compraId]);
+
+  useDocumentTitle(compra ? `Compra ${compra.codigo}` : "Detalle de compra");
 
   const abrirComprobante = async () => {
     if (!compra?.comprobante?.url || descargando) return;
@@ -84,7 +102,20 @@ export default function CompraDetallePage() {
     }
   };
 
-  if (!compra) {
+  if (loading) {
+    return (
+      <div className="w-full max-w-3xl mx-auto px-4 sm:px-8 py-20 flex flex-col items-center text-center page-enter">
+        <span className="material-symbols-outlined text-5xl text-secondary animate-pulse">
+          receipt_long
+        </span>
+        <p className="mt-4 text-sm font-bold text-on-surface">
+          Cargando detalle de la compra…
+        </p>
+      </div>
+    );
+  }
+
+  if (error || !compra) {
     return (
       <div className="w-full max-w-3xl mx-auto px-4 sm:px-8 py-20 flex flex-col items-center text-center page-enter">
         <span className="material-symbols-outlined text-5xl text-secondary">
@@ -94,8 +125,7 @@ export default function CompraDetallePage() {
           No encontramos esa compra
         </h1>
         <p className="mt-3 text-sm text-ivory-muted max-w-lg leading-relaxed">
-          El código puede estar incompleto o la compra ya no está disponible en
-          esta sesión.
+          {error || "El código puede estar incompleto o la compra no está disponible."}
         </p>
         <Link
           className="mt-6 inline-flex items-center gap-2 px-5 py-3 rounded-lg bg-secondary hover:bg-secondary-hover text-[#071510] text-xs font-extrabold uppercase tracking-wider transition-colors"
@@ -108,7 +138,7 @@ export default function CompraDetallePage() {
     );
   }
 
-  const cantidad = compra.butacas.length;
+  const cantidad = compra.cantidadEntradas || compra.butacas.length;
 
   return (
     <div className="w-full max-w-6xl mx-auto px-4 sm:px-8 py-10 flex flex-col gap-6 page-enter">
@@ -338,20 +368,19 @@ export default function CompraDetallePage() {
             </div>
           </section>
 
-          <button
-            type="button"
-            onClick={() =>
-              showToast(
-                "Comprobante simulado generado. En la versión final se descarga el PDF con el QR."
-              )
-            }
-            className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-lg border border-panel-border bg-surface-card hover:bg-surface-elevated text-xs font-bold uppercase tracking-wider transition-colors"
-          >
-            <span className="material-symbols-outlined text-base text-secondary">
-              download
-            </span>
-            Descargar comprobante
-          </button>
+          {compra.comprobante ? (
+            <button
+              type="button"
+              onClick={abrirComprobante}
+              disabled={descargando}
+              className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-lg border border-panel-border bg-surface-card hover:bg-surface-elevated text-xs font-bold uppercase tracking-wider transition-colors disabled:opacity-60"
+            >
+              <span className="material-symbols-outlined text-base text-secondary">
+                download
+              </span>
+              {descargando ? "Abriendo comprobante…" : "Descargar comprobante"}
+            </button>
+          ) : null}
         </aside>
       </div>
 

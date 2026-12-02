@@ -1,6 +1,4 @@
-import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
-import useAuth from '../hooks/useAuth'
 import useCatalog from '../hooks/useCatalog'
 import useDocumentTitle from '../hooks/useDocumentTitle'
 
@@ -21,15 +19,13 @@ function fechaCompra(iso) {
 
 export default function ComprasPage() {
   useDocumentTitle('Mis Compras')
-  const { user } = useAuth()
   const { compras, formatARS, formatFecha } = useCatalog()
 
-  const misCompras = useMemo(
-    () => compras.filter((compra) => compra.usuarioEmail === user?.email),
-    [compras, user],
+  const misCompras = compras
+  const totalEntradas = misCompras.reduce(
+    (acc, compra) => acc + (compra.cantidadEntradas || compra.butacas.length),
+    0,
   )
-
-  const totalEntradas = misCompras.reduce((acc, compra) => acc + compra.butacas.length, 0)
   const totalAbonado = misCompras.reduce((acc, compra) => acc + compra.total, 0)
 
   return (
@@ -139,8 +135,11 @@ export default function ComprasPage() {
                   <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-on-surface-muted mt-1">
                     <span className="inline-flex items-center gap-1">
                       <span className="material-symbols-outlined text-sm">event_seat</span>
-                      {compra.butacas.length}{' '}
-                      {compra.butacas.length === 1 ? 'entrada' : 'entradas'} • {compra.tipoLabel}
+                      {compra.cantidadEntradas || compra.butacas.length}{' '}
+                      {(compra.cantidadEntradas || compra.butacas.length) === 1
+                        ? 'entrada'
+                        : 'entradas'}{' '}
+                      • {compra.tipoLabel}
                     </span>
                     <span className="inline-flex items-center gap-1">
                       <span className="material-symbols-outlined text-sm">calendar_month</span>
@@ -183,8 +182,8 @@ export default function ComprasPage() {
 
       <p className="text-[11px] text-on-surface-muted flex items-start gap-1.5">
         <span className="material-symbols-outlined text-sm text-secondary shrink-0">info</span>
-        Tus compras quedan registradas en el backend y asociadas a tu cuenta. La sesión se cierra
-        al recargar la página, pero al volver a ingresar tus entradas siguen disponibles.
+        Tu sesión se mantiene según la opción elegida al ingresar. Si el backend se reinicia,
+        volvé a iniciar sesión.
       </p>
     </div>
   )

@@ -256,7 +256,7 @@ export default function AdminObrasPage() {
       setDeleteTarget(null);
       setSelectedId(null);
       showToast(
-        `La obra "${titulo}" fue dada de baja. También se eliminaron sus funciones.`
+        `La obra "${titulo}" y sus funciones sin ventas fueron eliminadas.`
       );
     } catch (error) {
       showToast(
@@ -967,15 +967,16 @@ export default function AdminObrasPage() {
         title={
           deleteTarget ? `¿Confirmás la baja de "${deleteTarget.titulo}"?` : ""
         }
-        description="Esta acción retirará la obra de la cartelera pública y cancelará las funciones futuras programadas."
+        description="Esta acción retirará la obra de la cartelera pública y eliminará también sus funciones sin ventas."
         labelledBy="delete-obra-title"
         maxWidth="max-w-xl"
       >
         <div className="rounded-lg border border-tertiary/40 bg-tertiary-container/20 p-3 text-xs text-tertiary flex items-start gap-2">
           <span className="material-symbols-outlined text-base">warning</span>
           <span>
-            La obra y sus funciones se eliminan del backend. La operación solo
-            es posible si no tienen entradas vendidas. No se pueden recuperar.
+            La obra y todas sus funciones sin entradas vendidas se eliminan del
+            backend de forma irreversible. Si alguna función ya vendió entradas,
+            no se borra nada y el backend explica el motivo.
           </span>
         </div>
         <div className="flex items-center justify-end gap-2 pt-4 mt-2 border-t border-panel-border">

@@ -29,19 +29,19 @@ const ESTADOS = {
 
 function normalizarResultado(data) {
   const raw = String(
-    data?.estado ?? data?.status ?? data?.resultado ?? data?.result ?? '',
+    data?.estado ?? data?.status ?? data?.resultado ?? data?.result ?? data?.code ?? '',
   )
     .trim()
     .toUpperCase()
 
-  if (['VALIDA', 'VALIDO', 'OK', 'CONFIRMADA', 'CONFIRMADO'].includes(raw)) {
-    return 'VALIDA'
-  }
-  if (['USADA', 'USADO', 'YA_USADA', 'YA_UTILIZADA', 'UTILIZADA'].includes(raw)) {
+  if (raw.includes('YA_USADA') || raw.includes('USADA') || raw.includes('UTILIZADA')) {
     return 'USADA'
   }
-  if (['CANCELADA', 'CANCELADO', 'ANULADA', 'ANULADO'].includes(raw)) {
+  if (raw.includes('CANCELADA') || raw.includes('ANULADA')) {
     return 'CANCELADA'
+  }
+  if (['VALIDA', 'VALIDO', 'OK', 'CONFIRMADA', 'CONFIRMADO'].includes(raw)) {
+    return 'VALIDA'
   }
 
   const msg = String(data?.message ?? data?.mensaje ?? '').toLowerCase()
@@ -59,7 +59,12 @@ function detalleResultado(data) {
   const asientoTexto =
     data.asientoLabel ||
     data.ubicacion ||
-    (asiento.fila && asiento.numero ? `${asiento.fila} • N° ${asiento.numero}` : null)
+    (data.butacaFila && data.butacaNumero
+      ? `${data.butacaFila} • N° ${data.butacaNumero}`
+      : asiento.fila && asiento.numero
+        ? `${asiento.fila} • N° ${asiento.numero}`
+        : null)
+  const fechaFuncion = data.funcion?.fechaHora || data.funcionFechaHora
 
   return [
     ['Código', data.codigo || data.code || data.ticketCodigo],
@@ -67,8 +72,8 @@ function detalleResultado(data) {
     [
       'Función',
       data.funcionLabel ||
-        (data.funcion?.fechaHora
-          ? new Date(data.funcion.fechaHora).toLocaleString('es-AR', {
+        (fechaFuncion
+          ? new Date(fechaFuncion).toLocaleString('es-AR', {
               day: '2-digit',
               month: 'short',
               year: 'numeric',
@@ -78,6 +83,7 @@ function detalleResultado(data) {
           : null),
     ],
     ['Sala', data.salaNombre || data.sala?.nombre || data.funcion?.sala?.nombre],
+    ['Teatro', data.teatroNombre || data.funcion?.sala?.teatro?.nombre],
     ['Titular', data.titularNombre || data.titular?.nombre || data.compra?.titularNombre],
     ['Asiento', asientoTexto],
     ['Mensaje', data.message || data.mensaje],
@@ -153,7 +159,7 @@ export default function AdminValidacionPage() {
               type="text"
               value={codigo}
               onChange={(e) => setCodigo(e.target.value)}
-              placeholder="Ej.: MTF-1234-ABCD"
+              placeholder="Ej.: TCK-8F3A2C1B9D"
               autoComplete="off"
               className="w-full px-4 py-3 rounded-lg bg-surface-dark border border-panel-border text-on-surface text-sm focus:outline-none focus:border-secondary transition-colors"
             />

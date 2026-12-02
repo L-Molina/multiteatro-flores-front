@@ -11,7 +11,8 @@ en la base MySQL `multiteatro_db`.
 ## Alcance de la integración
 
 - **Persistido en el backend:** usuarios, obras, teatros, salas, butacas, funciones, compras y
-  entradas. El historial de compras se reconstruye desde `/api/compras` y `/api/entradas`.
+  compras y detalle de compras. El historial usa `GET /api/compras`; el detalle usa
+  `GET /api/compras/{id}`.
 - **En memoria del backend:** la coordinación de butacas entre sesiones (`/api/ocupacion`) y la
   bandeja de novedades (`/api/notificaciones`). Se reinician al reiniciar Spring.
 - **Solo en el frontend:** imagen, elenco, género comercial y flags de publicación se completan
@@ -64,8 +65,15 @@ Requiere Node.js 20 o superior. La URL del backend se toma de `VITE_API_URL` y p
 | Usuario común | `usuario1@example.com` | `cliente123` |
 
 El registro público (`/register`) siempre crea una cuenta **CLIENTE**. Las cuentas de gestión se
-cargan desde la base de datos. La sesión se guarda en memoria: al recargar la página hay que
-volver a iniciar sesión.
+cargan desde la base de datos. La sesión se guarda en `sessionStorage` por defecto (sobrevive a
+recargar la página, no a cerrar la pestaña); si el usuario marca **Mantener mi sesión iniciada**,
+se guarda en `localStorage` (sobrevive a cerrar el navegador). Al recargar, el frontend llama a
+`GET /api/auth/me` para rehidratar la identidad.
+
+El token vence a las **8 horas de inactividad** (TTL deslizante configurable en el backend con
+`app.sesion.ttl-minutos`). El backend guarda las sesiones en memoria (`SesionService`): si se
+reinicia Spring, los tokens dejan de existir y el frontend limpia la sesión al recibir un `401`,
+por lo que hay que volver a ingresar. El logout invalida el token también del lado del backend.
 
 ## Roles
 
@@ -130,13 +138,15 @@ src/
 | Necesidad | Endpoint |
 | --- | --- |
 | Login / registro / logout | `POST /api/auth/login`, `/api/auth/register`, `/api/auth/logout` |
+| Rehidratar sesión | `GET /api/auth/me` |
 | Cartelera pública | `GET /api/obras`, `GET /api/funciones`, `GET /api/teatros` |
 | Salas y butacas (con token) | `GET /api/salas`, `GET /api/asientos`, `GET /api/tipos-asiento` |
 | Mapa de una función | `GET /api/funciones/{id}/asientos` |
 | Compra | `POST /api/compras` con `{ funcionId, asientoIds }` |
-| Historial | `GET /api/compras`, `GET /api/entradas` |
+| Historial | `GET /api/compras`, `GET /api/compras/{id}` |
 | Reservas en vivo | `GET/POST /api/ocupacion` |
 | Novedades de cartelera | `GET/POST /api/notificaciones` |
+| Bajas con dependencias | `DELETE /api/obras/{id}`, `/funciones/{id}`, `/salas/{id}`, `/teatros/{id}`, `/asientos/{id}` |
 
 El checkout pide el mapa real de butacas, valida que las elegidas sigan disponibles y envía los
 `id` numéricos de butaca al backend. El backend vuelve a validar contra la tabla `entrada` y
@@ -167,11 +177,22 @@ las sesiones de gestión publican un aviso al programar la primera función de u
 
 ## Limitaciones conocidas
 
-- El token de sesión vive en memoria: recargar la página cierra la sesión.
+- La sesión se guarda en `sessionStorage` por defecto o en `localStorage` si se marca "Mantener mi
+  sesión iniciada". El backend la mantiene en memoria y la invalida si se reinicia; en ese caso el
+  frontend limpia la sesión al recibir un `401`.
+- `GET /api/auth/me` recupera nombre, email y rol. El DNI, teléfono, localidad y el rol elegido en
+  el formulario de registro viven solo en memoria del frontend y no se rehidratan tras recargar;
+  los datos del titular que se completan en el checkout sí se guardan con cada compra. Persistir
+  el perfil de la cuenta queda para el punto 7 del plan.
+- Guardar el token en `localStorage` o `sessionStorage` es vulnerable a XSS. Para una demo es
+  aceptable; una alternativa más robusta es una cookie `HttpOnly` + `SameSite`, que requiere
+  cambios de CORS y backend.
 - El backend no modela imagen, elenco, género ni flags de publicación; se completan localmente.
 - Los comprobantes se guardan en el disco local del backend. En producción conviene moverlos a un
   volumen persistente o a un bucket S3 y definir una política de retención.
-- Dar de baja una obra o función con entradas vendidas falla por integridad referencial; el
-  backend no elimina en cascada.
+- Las bajas con dependencias responden `409` con un código de negocio (`OBRA_CON_ENTRADAS`,
+  `FUNCION_CON_ENTRADAS`, `SALA_CON_FUNCIONES`, `TEATRO_CON_SALAS`, `ASIENTO_CON_ENTRADAS`).
+  La obra se borra en cascada con sus funciones sin ventas; la sala, con sus asientos sin
+  funciones. No hay soft delete.
 - `entrada.codigo` (el que muestra el QR) y `ticket.codigo` (el que se envía por correo) son dos
   identificadores distintos generados por el backend.

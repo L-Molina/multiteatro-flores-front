@@ -18,7 +18,7 @@ const SECCIONES = [
       'Datos de la compra: obra, teatro, función, butacas seleccionadas, importe y estado de la operación, guardados en la base del backend.',
       'Comprobante de transferencia: si elegís ese medio de pago, el archivo se sube al servidor y queda asociado a la compra. Se descarga solo mediante un endpoint autenticado, para el titular y el superadministrador.',
       'Datos de pago simulados: número de tarjeta, titular, vencimiento y código de seguridad. Quedan solo en la memoria del navegador: no se envían al servidor ni se almacenan. En la versión final deben procesarse directamente en la pasarela de pagos.',
-      'Datos de navegación mínimos y preferencias de la interfaz. La sesión activa se mantiene en memoria y se cierra al recargar la página.',
+      'Datos de navegación mínimos y preferencias de la interfaz. La sesión activa se guarda en el almacenamiento del navegador (sessionStorage o localStorage si elegís mantenerla) y se valida contra el backend al recargar.',
     ],
   },
   {
@@ -46,7 +46,7 @@ const SECCIONES = [
     contenido: [
       'Conservamos los datos de la compra durante el plazo necesario para la gestión administrativa y legal. Los mensajes de contacto se eliminan cuando la consulta queda resuelta.',
       'Aplicamos medidas técnicas y organizativas razonables: validación estricta de los datos de entrada, acceso restringido al panel de gestión y comunicaciones cifradas mediante HTTPS en la versión productiva.',
-      'Esta versión académica guarda las cuentas, compras y entradas en una base MySQL local mediante el backend Spring Boot. La sesión se mantiene en la memoria del navegador y se cierra al recargar la página.',
+      'Esta versión académica guarda las cuentas, compras y entradas en una base MySQL local mediante el backend Spring Boot. La sesión se guarda en el navegador y el backend la valida al recargar; si el backend se reinicia, tenés que volver a ingresar.',
     ],
   },
   {
@@ -62,8 +62,8 @@ const SECCIONES = [
     id: 'cookies',
     titulo: '7. Cookies y almacenamiento local',
     contenido: [
-      'La sesión activa se mantiene en la memoria del navegador y se pierde al recargar la página. No usamos cookies de publicidad ni rastreadores de terceros.',
-      'Podés cerrar la sesión desde el menú de tu cuenta. Al recargar la página también se cierra automáticamente.',
+      'La sesión activa se guarda en sessionStorage (o en localStorage si marcás “Mantener mi sesión iniciada”). No usamos cookies de publicidad ni rastreadores de terceros.',
+      'Podés cerrar la sesión desde el menú de tu cuenta y el token se elimina del navegador.',
     ],
   },
   {

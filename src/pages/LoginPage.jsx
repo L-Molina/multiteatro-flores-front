@@ -23,6 +23,7 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [remember, setRemember] = useState(false);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -56,7 +57,7 @@ export default function LoginPage() {
       return;
     }
     setSubmitting(true);
-    const result = await login(cleanEmail, cleanPassword);
+    const result = await login(cleanEmail, cleanPassword, remember);
     setSubmitting(false);
     if (!result.ok) {
       setError(result.error);
@@ -239,6 +240,16 @@ export default function LoginPage() {
                     {error}
                   </p>
                 ) : null}
+
+                <label className="flex items-center gap-2 text-xs text-[#b8c7bf] cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    className="accent-[#efbf69]"
+                    checked={remember}
+                    onChange={(event) => setRemember(event.target.checked)}
+                  />
+                  Mantener mi sesión iniciada
+                </label>
 
                 <button
                   type="submit"

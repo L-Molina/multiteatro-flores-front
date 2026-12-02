@@ -12,7 +12,7 @@ export default function SuccessPanel({ ticket, onDownload }) {
       <div>
         <h2 className="text-2xl font-extrabold">¡Entradas ya disponibles!</h2>
         <p className="text-sm text-ivory-muted mt-1">
-          Te enviamos el código QR a{" "}
+          Tus códigos de ingreso están acá y también te los enviamos por correo a{" "}
           <strong className="text-ivory-text">{ticket.email}</strong>.
         </p>
         <p className="text-[11px] text-secondary mt-2 flex items-center justify-center gap-1.5">

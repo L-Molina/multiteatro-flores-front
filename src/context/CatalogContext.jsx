@@ -49,7 +49,6 @@ export function CatalogProvider({ children }) {
   const [rawSalas, setRawSalas] = useState([]);
   const [rawAsientos, setRawAsientos] = useState([]);
   const [rawCompras, setRawCompras] = useState([]);
-  const [rawEntradas, setRawEntradas] = useState([]);
   const [overlayObras, setOverlayObras] = useState({});
   const [asientosPorFuncion, setAsientosPorFuncion] = useState(() => {
     const cache = {};
@@ -87,32 +86,32 @@ export function CatalogProvider({ children }) {
   const cargarPrivado = useCallback(async () => {
     setLoadingPrivado(true);
     setError("");
-    try {
-      const [salas, asientos, compras, entradas] = await Promise.all([
-        api.get("/salas"),
-        api.get("/asientos"),
-        api.get("/compras"),
-        api.get("/entradas"),
-      ]);
-      setRawSalas(salas || []);
-      setRawAsientos(asientos || []);
-      setRawCompras(compras || []);
-      setRawEntradas(entradas || []);
-    } catch (err) {
-      setError(err?.message || "No pudimos cargar los datos de tu cuenta.");
-    } finally {
-      setLoadingPrivado(false);
+    // Se cargan por separado: si una consulta falla (por ejemplo, asientos
+    // mientras el backend se reinicia), las compras igual se muestran.
+    const [salasRes, asientosRes, comprasRes] = await Promise.allSettled([
+      api.get("/salas"),
+      api.get("/asientos"),
+      api.get("/compras"),
+    ]);
+    if (salasRes.status === "fulfilled") setRawSalas(salasRes.value || []);
+    if (asientosRes.status === "fulfilled") setRawAsientos(asientosRes.value || []);
+    if (comprasRes.status === "fulfilled") setRawCompras(comprasRes.value || []);
+
+    const fallos = [salasRes, asientosRes, comprasRes].filter(
+      (resultado) => resultado.status === "rejected"
+    );
+    if (fallos.length) {
+      setError(
+        fallos[0].reason?.message || "No pudimos cargar algunos datos de tu cuenta."
+      );
     }
+    setLoadingPrivado(false);
   }, []);
 
   const recargarCompras = useCallback(async () => {
-    const [compras, entradas] = await Promise.all([
-      api.get("/compras"),
-      api.get("/entradas"),
-    ]);
+    const compras = await api.get("/compras");
     setRawCompras(compras || []);
-    setRawEntradas(entradas || []);
-    return { compras: compras || [], entradas: entradas || [] };
+    return compras || [];
   }, []);
 
   const recargarSalas = useCallback(async () => {
@@ -136,7 +135,6 @@ export function CatalogProvider({ children }) {
       setRawSalas([]);
       setRawAsientos([]);
       setRawCompras([]);
-      setRawEntradas([]);
       cacheAsientos.current = {};
       setAsientosPorFuncion({});
     }
@@ -193,8 +191,8 @@ export function CatalogProvider({ children }) {
   }, [rawSalas, rawAsientos, rawFunciones]);
 
   const compras = useMemo(
-    () => rawCompras.map((compra) => mapCompra(compra, rawEntradas)),
-    [rawCompras, rawEntradas]
+    () => rawCompras.map((compra) => mapCompra(compra)),
+    [rawCompras]
   );
 
   const getObra = useCallback(
@@ -337,16 +335,12 @@ export function CatalogProvider({ children }) {
 
   const deleteObra = useCallback(
     async (id) => {
-      const propias = rawFunciones.filter(
-        (funcion) => Number(funcion.obra?.id) === Number(id)
-      );
-      for (const funcion of propias) {
-        await api.delete(`/funciones/${funcion.id}`);
-      }
+      // El backend borra la obra y sus funciones sin ventas en una sola
+      // transacción, o responde 409 si alguna función tiene entradas.
       await api.delete(`/obras/${id}`);
       await cargarPublico();
     },
-    [rawFunciones, cargarPublico]
+    [cargarPublico]
   );
 
   const addFuncion = useCallback(
@@ -555,10 +549,14 @@ export function CatalogProvider({ children }) {
       // El comprobante se sube después de crear la compra porque el endpoint
       // necesita el id. Si la subida falla, la compra ya está confirmada: se
       // informa el problema sin romper el flujo de éxito.
+      let compraFinal = compra;
       let comprobanteError = null;
       if (meta?.comprobante?.file) {
         try {
-          await api.upload(`/compras/${compra.id}/comprobante`, meta.comprobante.file);
+          compraFinal = await api.upload(
+            `/compras/${compra.id}/comprobante`,
+            meta.comprobante.file
+          );
         } catch (error) {
           comprobanteError =
             error?.message || "No pudimos subir el comprobante de la transferencia.";
@@ -566,13 +564,21 @@ export function CatalogProvider({ children }) {
       }
 
       await cargarAsientos(funcionId, { force: true }).catch(() => {});
-      const { compras: lista, entradas } = await recargarCompras();
-      const guardada =
-        lista.find((item) => Number(item.id) === Number(compra.id)) || compra;
-      const mapeada = mapCompra(guardada, entradas);
+
+      // El POST ya devuelve el detalle completo (entradas + códigos). Se usa
+      // esa respuesta para el panel de éxito y se actualiza el listado local
+      // sin pedir otra vez GET /compras.
+      setRawCompras((prev) => [
+        compraFinal,
+        ...(prev || []).filter(
+          (item) => Number(item.id) !== Number(compraFinal.id)
+        ),
+      ]);
+
+      const mapeada = mapCompra(compraFinal);
       return comprobanteError ? { ...mapeada, comprobanteError } : mapeada;
     },
-    [cargarAsientos, recargarCompras]
+    [cargarAsientos]
   );
 
   const resetCatalogo = useCallback(async () => {

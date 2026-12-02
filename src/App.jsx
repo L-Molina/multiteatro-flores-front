@@ -19,8 +19,18 @@ import PrivacidadPage from "./pages/PrivacidadPage";
 import ComprasPage from "./pages/ComprasPage";
 import CompraDetallePage from "./pages/CompraDetallePage";
 import { ROLES } from "./context/auth-context";
+import useAuth from "./hooks/useAuth";
+import LoadingScreen from "./components/ui/LoadingScreen";
 
 export default function App() {
+  const { initializing } = useAuth();
+
+  /* Mientras AuthContext valida el token guardado contra GET /api/auth/me,
+     no se montan las rutas: así ProtectedRoute no redirige al login antes de
+     que termine la rehidratación. LoadingScreen usa useLocation, por eso este
+     gate vive dentro de BrowserRouter (ver main.jsx). */
+  if (initializing) return <LoadingScreen visible />;
+
   return (
     <>
       <ScrollToTop />
@@ -57,7 +67,7 @@ export default function App() {
           <Route
             path="admin/validar"
             element={
-              <ProtectedRoute roles={[ROLES.SUPERADMIN, ROLES.DUENO]}>
+              <ProtectedRoute roles={[ROLES.SUPERADMIN]}>
                 <AdminValidacionPage />
               </ProtectedRoute>
             }

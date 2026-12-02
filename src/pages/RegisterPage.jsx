@@ -54,6 +54,7 @@ export default function RegisterPage() {
   const [errors, setErrors] = useState({});
   const [generalError, setGeneralError] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [remember, setRemember] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const esDueno = form.rol === ROLES.DUENO;
 
@@ -150,7 +151,7 @@ export default function RegisterPage() {
       rol: form.rol,
       teatroId: teatro?.id ?? null,
       teatroNombre: teatro?.nombre ?? null,
-    });
+    }, remember);
     setSubmitting(false);
 
     if (!result.ok) {
@@ -563,6 +564,16 @@ export default function RegisterPage() {
               <ErrorCampo id="error-register-acepta">
                 {errors.acepta}
               </ErrorCampo>
+
+              <label className="flex items-center gap-2 text-xs text-[#b8c7bf] cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  className="accent-[#efbf69]"
+                  checked={remember}
+                  onChange={(event) => setRemember(event.target.checked)}
+                />
+                Mantener mi sesión iniciada
+              </label>
 
               {generalError ? (
                 <p

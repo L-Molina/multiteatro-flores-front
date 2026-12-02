@@ -78,7 +78,7 @@ const GRUPOS = [
       ],
       [
         '¿La plataforma guarda mis datos en un servidor?',
-        'Sí. Esta versión guarda la cuenta, la compra y las entradas en una base MySQL local a través del backend Spring Boot. La sesión se mantiene en memoria del navegador y se cierra al recargar la página, pero al volver a ingresar tus compras siguen asociadas a tu cuenta.',
+        'Sí. Esta versión guarda la cuenta, la compra y las entradas en una base MySQL local a través del backend Spring Boot. La sesión se conserva en el navegador (sessionStorage por defecto) y se rehidrata al recargar; si marcás “Mantener mi sesión iniciada” sobrevive incluso al cierre del navegador. Al volver a ingresar, tus compras siguen asociadas a tu cuenta.',
       ],
     ],
   },

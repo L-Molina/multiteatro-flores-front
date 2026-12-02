@@ -1,15 +1,25 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AuthContext, ROLES, ROLES_GESTION, roleLabel } from './auth-context'
-import { api, setToken } from '../api/client'
+import {
+  SESION_EXPIRADA_EVENT,
+  api,
+  clearToken,
+  getToken,
+  setToken,
+} from '../api/client'
 import { mapUsuario } from '../api/mappers'
 import { normalizarEmail } from '../utils/validacion'
 
 /* Sesión real contra POST /api/auth/login.
 
-   El backend devuelve { token, usuario } y el token se manda como
-   Authorization: Bearer en cada request. La sesión vive en memoria: al
-   recargar la página hay que volver a ingresar, igual que en el backend
-   (SesionService también guarda los tokens en memoria).
+   El backend devuelve { token, usuario, expiraEn } y el token se manda como
+   Authorization: Bearer en cada request. El token se guarda en sessionStorage
+   por defecto (sobrevive a recargar) o en localStorage si el usuario marca
+   "Mantener mi sesión iniciada" (sobrevive a cerrar el navegador).
+
+   Al recargar, GET /api/auth/me rehidrata la identidad (nombre, email y rol).
+   DNI, teléfono, localidad y el rol elegido en el formulario de registro son
+   datos solo del frontend y no se recuperan tras una recarga.
 
    El backend guarda el registro como CLIENTE. El rol elegido en el formulario
    se aplica a la sesión local (comportamiento de la demo), como hacía el
@@ -20,6 +30,7 @@ const TEATROS_PUBLICOS = '/teatros'
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   const [emailsRegistrados, setEmailsRegistrados] = useState([])
+  const [initializing, setInitializing] = useState(true)
   const perfiles = useRef({})
 
   const completarPerfil = useCallback(async (usuarioBackend) => {
@@ -49,8 +60,56 @@ export function AuthProvider({ children }) {
     return base
   }, [])
 
+  /* Rehidratación: si hay token guardado, se valida contra el backend. Mientras
+     tanto ProtectedRoute espera (initializing) para no redirigir al login. */
+  useEffect(() => {
+    let cancelado = false
+
+    const rehidratar = async () => {
+      const tokenInicial = getToken()
+      if (!tokenInicial) {
+        setInitializing(false)
+        return
+      }
+
+      try {
+        const data = await api.get('/auth/me')
+        if (cancelado || getToken() !== tokenInicial) return
+        if (data?.usuario) {
+          await completarPerfil(data.usuario)
+        } else {
+          clearToken()
+          setUser(null)
+        }
+      } catch (error) {
+        if (cancelado || getToken() !== tokenInicial) return
+        // El cliente ya limpia el token en un 401/403 (backend reiniciado o
+        // sesión vencida). Ante un error temporal se conserva por si el
+        // backend vuelve a estar disponible en la próxima recarga.
+        if (error?.status === 401 || error?.status === 403) clearToken()
+        setUser(null)
+      } finally {
+        if (!cancelado) setInitializing(false)
+      }
+    }
+
+    rehidratar()
+
+    return () => {
+      cancelado = true
+    }
+  }, [completarPerfil])
+
+  /* Si cualquier request posterior recibe 401, el cliente dispara este evento
+     y acá se limpia el usuario para que ProtectedRoute redirija al login. */
+  useEffect(() => {
+    const onSesionExpirada = () => setUser(null)
+    window.addEventListener(SESION_EXPIRADA_EVENT, onSesionExpirada)
+    return () => window.removeEventListener(SESION_EXPIRADA_EVENT, onSesionExpirada)
+  }, [])
+
   const login = useCallback(
-    async (email, password) => {
+    async (email, password, remember = false) => {
       const cleanEmail = normalizarEmail(email)
       try {
         const data = await api.post(
@@ -58,7 +117,7 @@ export function AuthProvider({ children }) {
           { email: cleanEmail, password: String(password || '') },
           { auth: false },
         )
-        setToken(data.token)
+        setToken(data.token, { persist: remember })
         const sesion = await completarPerfil(data.usuario)
         return { ok: true, user: sesion }
       } catch (error) {
@@ -73,7 +132,7 @@ export function AuthProvider({ children }) {
   )
 
   const register = useCallback(
-    async (payload) => {
+    async (payload, remember = false) => {
       const cleanEmail = normalizarEmail(payload.email)
       try {
         const data = await api.post(
@@ -98,7 +157,7 @@ export function AuthProvider({ children }) {
         setEmailsRegistrados((prev) =>
           prev.includes(cleanEmail) ? prev : [...prev, cleanEmail],
         )
-        setToken(data.token)
+        setToken(data.token, { persist: remember })
         const sesion = await completarPerfil(data.usuario)
         return { ok: true, user: sesion }
       } catch (error) {
@@ -124,7 +183,7 @@ export function AuthProvider({ children }) {
     } catch {
       // El token puede haber vencido; igual se limpia la sesión local.
     }
-    setToken(null)
+    clearToken()
     setUser(null)
   }, [])
 
@@ -137,6 +196,7 @@ export function AuthProvider({ children }) {
     () => ({
       user,
       users: [],
+      initializing,
       isAuthenticated: Boolean(user),
       isSuperadmin: user?.rol === ROLES.SUPERADMIN,
       isDueno: user?.rol === ROLES.DUENO,
@@ -148,7 +208,7 @@ export function AuthProvider({ children }) {
       register,
       logout,
     }),
-    [user, emailEnUso, login, register, logout],
+    [user, initializing, emailEnUso, login, register, logout],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

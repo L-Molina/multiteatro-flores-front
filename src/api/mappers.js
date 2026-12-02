@@ -7,6 +7,31 @@ const metaObra = (id) =>
 const metaSala = (id) =>
   SALAS_INICIALES.find((sala) => sala.id === Number(id)) || null;
 
+const normalizarTitulo = (titulo) =>
+  String(titulo || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]/g, "");
+
+const metaObraPorTitulo = (titulo) => {
+  const buscado = normalizarTitulo(titulo);
+  if (!buscado) return null;
+  return (
+    OBRAS_INICIALES.find(
+      (obra) => normalizarTitulo(obra.titulo) === buscado
+    ) || null
+  );
+};
+
+/* Imagen real de la obra. Se busca por id y, si el DTO no lo trae, por
+   titulo. El afiche de Toc Toc queda solo como ultimo fallback para una obra
+   que no exista en el catalogo local. */
+const imagenObra = (id, titulo) => {
+  const meta = metaObra(id) || metaObraPorTitulo(titulo);
+  return meta?.img || meta?.afiche || "/assets/obras/toc-toc.jpg";
+};
+
 const GENERO_POR_TIPO = {
   TEATRAL: "Teatro • Comedia",
   STAND_UP: "Stand-Up",
@@ -80,8 +105,8 @@ export function mapObra(obra) {
     duracion: Number(obra.duracionMinutos ?? meta.duracion) || 90,
     elenco: meta.elenco || "Compañía independiente",
     sinopsis: obra.descripcion || meta.sinopsis || "Sinopsis a confirmar.",
-    img: meta.img || "/assets/obras/toc-toc.jpg",
-    afiche: meta.afiche || meta.img || "/assets/obras/toc-toc.jpg",
+    img: imagenObra(obra.id, obra.titulo),
+    afiche: meta.afiche || imagenObra(obra.id, obra.titulo),
     precio,
     vip: precio > 0 ? Math.round(precio * 1.3) : Number(meta.vip) || 0,
     destacada: Boolean(meta.destacada),
@@ -208,29 +233,47 @@ export function mapAsiento(asiento) {
 
 export function mapCompra(compra, entradasRaw = []) {
   if (!compra) return null;
-  const propias = entradasRaw.filter(
-    (entrada) => Number(entrada.compra?.id) === Number(compra.id)
-  );
+
+  const embedded = Array.isArray(compra.entradas) ? compra.entradas : null;
+  const propias = (
+    embedded ??
+    (Array.isArray(entradasRaw)
+      ? entradasRaw.filter(
+          (entrada) => Number(entrada.compra?.id) === Number(compra.id)
+        )
+      : [])
+  ).slice();
   propias.sort(
     (a, b) => Number(a.asiento?.id || 0) - Number(b.asiento?.id || 0)
   );
+
   const primera = propias[0] || null;
   const funcion = primera?.funcion || {};
   const obra = funcion.obra || {};
   const sala = funcion.sala || {};
   const teatro = sala.teatro || {};
-  const meta = metaObra(obra.id) || {};
-  const metaDeSala = metaSala(sala.id) || {};
-  const tipo = String(primera?.asiento?.tipoAsiento?.nombre || "")
+  const obraId = Number(obra.id || compra.obraId || 0) || 0;
+  const obraTitulo = obra.titulo || compra.obraTitulo || "Compra";
+  const meta = metaObra(obraId) || metaObraPorTitulo(obraTitulo) || {};
+  const salaId = Number(sala.id || compra.salaId || 0) || 0;
+  const metaDeSala = metaSala(salaId) || {};
+
+  const tipo = String(primera?.asiento?.tipoAsiento?.nombre || compra.tipo || "")
     .toLowerCase()
     .includes("vip")
     ? "vip"
     : "estandar";
-  const butacas = propias.map(
+
+  const butacasDesdeEntradas = propias.map(
     (entrada) =>
       `${entrada.asiento?.fila || ""}-${entrada.asiento?.numero || ""}`
   );
-  const { fecha, hora } = partirFechaHora(funcion.fechaHora);
+  const butacas = Array.isArray(compra.butacas) && compra.butacas.length
+    ? compra.butacas
+    : butacasDesdeEntradas;
+
+  const fechaHora = funcion.fechaHora || compra.funcionFechaHora || null;
+  const { fecha, hora } = partirFechaHora(fechaHora);
   const total = Number(compra.total ?? compra.montoTotal ?? 0);
   const subtotalEntradas = propias.reduce(
     (acc, entrada) => acc + Number(entrada.precioPagado || 0),
@@ -244,9 +287,10 @@ export function mapCompra(compra, entradasRaw = []) {
       ? "Cancelada"
       : propias.some((entrada) => entrada.estado === "USADA")
       ? "Usada"
-      : "Confirmada";
-  // El backend guarda solo dígitos; se muestran con puntos. Un DNI enmascarado
-  // para una vista administrativa (****1234) se deja tal cual.
+      : compra.estado === "CONFIRMADA"
+      ? "Confirmada"
+      : compra.estado || "Confirmada";
+
   const dniCrudo = compra.titularDni || "";
   const dniMostrado = /^\d+$/.test(dniCrudo)
     ? formatearDni(dniCrudo)
@@ -254,10 +298,28 @@ export function mapCompra(compra, entradasRaw = []) {
 
   const entradas = propias.map((entrada) => ({
     ...entrada,
-    codigo: entrada.codigo || entrada.code || `MTF-${compra.id}`,
+    codigo:
+      entrada.codigo ||
+      entrada.code ||
+      entrada.ticket?.codigo ||
+      compra.codigo ||
+      "",
   }));
+  const tickets = Array.isArray(compra.tickets) ? compra.tickets : [];
   const codigoCompra =
-    entradas[0]?.codigo || compra.codigo || compra.code || `MTF-${compra.id}`;
+    compra.codigo ||
+    entradas[0]?.codigo ||
+    tickets[0]?.codigo ||
+    compra.code ||
+    "";
+
+  const cantidadEntradas =
+    Number(compra.cantidadEntradas) || entradas.length || butacas.length || 0;
+  const unitPrice = propias.length
+    ? Number(primera?.precioPagado || 0)
+    : cantidadEntradas
+    ? total / cantidadEntradas
+    : 0;
 
   return {
     id: Number(compra.id),
@@ -265,25 +327,24 @@ export function mapCompra(compra, entradasRaw = []) {
     creada: compra.fecha,
     estado,
     estadoBackend: compra.estado,
-    obraId: Number(obra.id) || 0,
-    obraTitulo: obra.titulo || "Compra",
-    obraImg: meta.img || "/assets/obras/toc-toc.jpg",
+    obraId,
+    obraTitulo,
+    obraImg: imagenObra(obraId, obraTitulo),
     genero: meta.genero || generoDesdeTipo(obra.tipo),
-    salaId: Number(sala.id) || 0,
-    teatro: teatro.nombre || "Teatro",
-    salaNombre: sala.nombre || "Sala",
-    direccion: teatro.direccion || "",
-    localidad: metaDeSala.localidad || "",
-    funcionId: Number(funcion.id) || 0,
+    salaId,
+    teatro: teatro.nombre || compra.teatroNombre || compra.teatro || "Teatro",
+    salaNombre: sala.nombre || compra.salaNombre || "Sala",
+    direccion: teatro.direccion || compra.direccion || "",
+    localidad: metaDeSala.localidad || compra.localidad || "",
+    funcionId: Number(funcion.id || compra.funcionId || 0) || 0,
     fechaFuncion: fecha,
     horaFuncion: hora,
     duracion: Number(obra.duracionMinutos) || meta.duracion || 90,
     tipo,
     tipoLabel: tipo === "vip" ? "VIP" : "Estándar",
-    unitPrice: propias.length
-      ? Number(primera?.precioPagado || 0)
-      : total / Math.max(1, butacas.length),
+    unitPrice,
     butacas,
+    cantidadEntradas,
     titular: {
       nombre: compra.titularNombre || compra.usuario?.nombre || "",
       dni: dniMostrado,
@@ -298,13 +359,14 @@ export function mapCompra(compra, entradasRaw = []) {
           name: compra.comprobanteNombre || "Comprobante",
           url: compra.comprobanteUrl,
         }
-      : null,
+      : compra.comprobante || null,
     subtotal: subtotalEntradas || total,
     servicio: 0,
     descuento: 0,
     total,
-    email: compra.usuario?.email || "",
-    usuarioEmail: compra.usuario?.email || "",
+    email: compra.usuario?.email || compra.titularEmail || "",
+    usuarioEmail: compra.usuario?.email || compra.titularEmail || "",
     entradas,
+    tickets,
   };
 }

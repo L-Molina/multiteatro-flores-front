@@ -474,14 +474,21 @@ export default function CheckoutPage() {
       }
       // Registra la venta para que otras sesiones vean las butacas ocupadas.
       await reservas.confirmarVenta()
+      const entradasCompra = compra.entradas?.length
+        ? compra.entradas
+        : Array.isArray(compra.tickets)
+          ? compra.tickets
+          : []
       setSuccess({
         id: compra.id,
-        code: compra.codigo || `MTF-${compra.id}`,
-        codes: (compra.entradas?.length
-          ? compra.entradas
-          : seats.map((seat) => ({ codigo: `MTF-${compra.id}`, asiento: null, seat }))
-        ).map((entrada, index) => ({
-          code: entrada.codigo || entrada.code || `MTF-${compra.id}-${index + 1}`,
+        code: compra.codigo || entradasCompra[0]?.codigo || "",
+        codes: entradasCompra.map((entrada, index) => ({
+          code:
+            entrada.codigo ||
+            entrada.code ||
+            entrada.ticket?.codigo ||
+            compra.codigo ||
+            "",
           seat:
             entrada.asiento?.fila && entrada.asiento?.numero
               ? `${entrada.asiento.fila}${entrada.asiento.numero}`
