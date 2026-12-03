@@ -5,7 +5,7 @@ import Modal from "../components/ui/Modal";
 import Toast from "../components/ui/Toast";
 import useToast from "../hooks/useToast";
 import useDocumentTitle from "../hooks/useDocumentTitle";
-import { GENEROS } from "../data/catalogo";
+import { GENEROS } from "../data/constantes";
 import {
   MAX,
   enteroEnRango,

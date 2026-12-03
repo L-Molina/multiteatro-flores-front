@@ -1,39 +1,10 @@
 import { formatearDni } from "../utils/validacion";
-import { OBRAS_INICIALES, SALAS_INICIALES } from "../data/catalogo";
 import { ROLES } from "../context/auth-context";
 
-const metaObra = (id) =>
-  OBRAS_INICIALES.find((obra) => obra.id === Number(id)) || null;
-const metaSala = (id) =>
-  SALAS_INICIALES.find((sala) => sala.id === Number(id)) || null;
-
-const normalizarTitulo = (titulo) =>
-  String(titulo || "")
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]/g, "");
-
-const metaObraPorTitulo = (titulo) => {
-  const buscado = normalizarTitulo(titulo);
-  if (!buscado) return null;
-  return (
-    OBRAS_INICIALES.find(
-      (obra) => normalizarTitulo(obra.titulo) === buscado
-    ) || null
-  );
-};
-
-/* Imagen real de la obra. La fuente principal es el backend (imagenUrl /
-   aficheUrl); el catalogo local queda solo como fallback para bases viejas
-   que todavia no corrieron la migracion 2.1. Si no hay ningun dato, se usa un
-   placeholder neutro para no mostrar el afiche de otra obra. */
+/* Imagen real de la obra. La única fuente es el backend (imagenUrl /
+   aficheUrl). Si la obra no tiene imagen cargada, se usa un placeholder
+   neutro para no mostrar el afiche de otra obra. */
 const PLACEHOLDER_OBRA = "/assets/obras/placeholder.svg";
-
-const imagenObra = (id, titulo) => {
-  const meta = metaObra(id) || metaObraPorTitulo(titulo);
-  return meta?.img || meta?.afiche || PLACEHOLDER_OBRA;
-};
 
 const imagenDesdeBackend = (obra) =>
   obra?.imagenUrl || obra?.imagen_url || null;
@@ -95,19 +66,15 @@ export function mapUsuario(usuario, extra = {}) {
 
 export function mapObra(obra) {
   if (!obra) return null;
-  const meta = metaObra(obra.id) || {};
-  const tipo = obra.tipo || meta.tipo || "TEATRAL";
-  const precio = Number(obra.precio ?? meta.precio ?? 0);
-  const genero = obra.genero || meta.genero || generoDesdeTipo(tipo);
-  const img = imagenDesdeBackend(obra) || imagenObra(obra.id, obra.titulo);
-  const afiche =
-    aficheDesdeBackend(obra) || meta.afiche || img;
-  const publicada =
-    obra.publicada != null ? Boolean(obra.publicada) : meta.publicada !== false;
-  const preventa =
-    obra.preventa != null ? Boolean(obra.preventa) : meta.preventa !== false;
+  const tipo = obra.tipo || "TEATRAL";
+  const precio = Number(obra.precio ?? 0);
+  const genero = obra.genero || generoDesdeTipo(tipo);
+  const img = imagenDesdeBackend(obra) || PLACEHOLDER_OBRA;
+  const afiche = aficheDesdeBackend(obra) || img;
+  const publicada = obra.publicada != null ? Boolean(obra.publicada) : true;
+  const preventa = obra.preventa != null ? Boolean(obra.preventa) : true;
   const imagenPropia = Boolean(
-    imagenDesdeBackend(obra) || aficheDesdeBackend(obra) || meta.img || meta.afiche
+    imagenDesdeBackend(obra) || aficheDesdeBackend(obra)
   );
   return {
     id: Number(obra.id),
@@ -115,43 +82,38 @@ export function mapObra(obra) {
     tipo,
     genero,
     categoria: categoriaDesdeGenero(genero),
-    clasificacion: obra.clasificacion || meta.clasificacion || "ATP",
-    duracion: Number(obra.duracionMinutos ?? meta.duracion) || 90,
-    elenco: obra.elenco || meta.elenco || "Compañía independiente",
-    sinopsis: obra.descripcion || meta.sinopsis || "Sinopsis a confirmar.",
+    clasificacion: obra.clasificacion || "ATP",
+    duracion: Number(obra.duracionMinutos) || 90,
+    elenco: obra.elenco || "Compañía independiente",
+    sinopsis: obra.descripcion || "Sinopsis a confirmar.",
     img,
     afiche,
     imagenPropia,
     precio,
-    vip: precio > 0 ? Math.round(precio * 1.3) : Number(meta.vip) || 0,
-    destacada: Boolean(meta.destacada),
+    vip: precio > 0 ? Math.round(precio * 1.3) : 0,
+    destacada: Boolean(obra.destacada),
     publicada,
     preventa,
-    layout: obra.layout || meta.layout || "Platea central",
-    schedule: meta.schedule || "Función a confirmar",
+    layout: obra.layout || "Platea central",
+    schedule: "Función a confirmar",
   };
 }
 
 export function mapTeatro(teatro) {
   if (!teatro) return null;
-  const sala = SALAS_INICIALES.find(
-    (item) => item.teatroId === Number(teatro.id)
-  );
   return {
     id: Number(teatro.id),
     nombre: teatro.nombre,
     direccion: teatro.direccion || "",
-    localidad: sala?.localidad || "",
+    localidad: teatro.localidad || "",
     adminId: teatro.admin?.id ?? null,
   };
 }
 
-/* filas/columnas/vipFilas/layout vienen de la tabla sala. Para bases viejas
-   sin migrar quedan los valores derivados de las butacas y, como ultimo
-   recurso, el catalogo local de migracion. */
+/* filas/columnas/vipFilas/layout vienen de la tabla sala. Si la base es
+   vieja y no los tiene, se derivan de las butacas; no se usan datos mock. */
 export function mapSala(sala, butacasDeSala = []) {
   if (!sala) return null;
-  const meta = metaSala(sala.id) || {};
   const teatro = sala.teatro || {};
   const filas = [
     ...new Set(butacasDeSala.map((butaca) => butaca.fila).filter(Boolean)),
@@ -174,23 +136,17 @@ export function mapSala(sala, butacasDeSala = []) {
     (fila) => (vipPorFila.get(fila) || 0) > 0
   ).length;
 
-  const filasBackend = Number(sala.filas) || 0;
-  const columnasBackend = Number(sala.columnas) || 0;
-  const vipFilasBackend =
+  const filasFinal = Math.max(1, Number(sala.filas) || filas.length || 1);
+  const columnasFinal = Math.max(
+    1,
+    Number(sala.columnas) || columnas || 1
+  );
+  const vipFilasFinal =
     sala.vipFilas != null
       ? Number(sala.vipFilas)
-      : sala.vip_filas != null
-      ? Number(sala.vip_filas)
-      : null;
-  const filasFinal = filasBackend || filas.length || Number(meta.filas) || 5;
-  const columnasFinal =
-    columnasBackend || columnas || Number(meta.columnas) || 5;
-  const vipFilasFinal =
-    vipFilasBackend != null
-      ? vipFilasBackend
       : butacasDeSala.length
       ? vipFilasDerivadas
-      : Number(meta.vipFilas) || 0;
+      : 0;
 
   return {
     id: Number(sala.id),
@@ -199,14 +155,14 @@ export function mapSala(sala, butacasDeSala = []) {
       Number(sala.capacidad) ||
       butacasDeSala.length ||
       filasFinal * columnasFinal,
-    teatroId: Number(teatro.id ?? meta.teatroId),
-    teatro: teatro.nombre || meta.teatro || "Teatro",
-    direccion: teatro.direccion || meta.direccion || "",
-    localidad: meta.localidad || "",
+    teatroId: Number(teatro.id ?? sala.teatroId ?? 0) || 0,
+    teatro: teatro.nombre || "Teatro",
+    direccion: teatro.direccion || "",
+    localidad: teatro.localidad || "",
     filas: filasFinal,
     columnas: columnasFinal,
     vipFilas: vipFilasFinal,
-    layout: sala.layout || meta.layout || "Platea central",
+    layout: sala.layout || "Platea central",
   };
 }
 
@@ -292,9 +248,12 @@ export function mapCompra(compra, entradasRaw = []) {
   const teatro = sala.teatro || {};
   const obraId = Number(obra.id || compra.obraId || 0) || 0;
   const obraTitulo = obra.titulo || compra.obraTitulo || "Compra";
-  const meta = metaObra(obraId) || metaObraPorTitulo(obraTitulo) || {};
+  const obraImagen =
+    imagenDesdeBackend(obra) ||
+    compra.obraImagenUrl ||
+    compra.obraAficheUrl ||
+    null;
   const salaId = Number(sala.id || compra.salaId || 0) || 0;
-  const metaDeSala = metaSala(salaId) || {};
 
   const tipo = String(primera?.asiento?.tipoAsiento?.nombre || compra.tipo || "")
     .toLowerCase()
@@ -367,18 +326,17 @@ export function mapCompra(compra, entradasRaw = []) {
     estadoBackend: compra.estado,
     obraId,
     obraTitulo,
-    obraImg:
-      imagenDesdeBackend(obra) || imagenObra(obraId, obraTitulo),
-    genero: obra.genero || meta.genero || generoDesdeTipo(obra.tipo),
+    obraImg: obraImagen || PLACEHOLDER_OBRA,
+    genero: obra.genero || compra.obraGenero || generoDesdeTipo(obra.tipo),
     salaId,
     teatro: teatro.nombre || compra.teatroNombre || compra.teatro || "Teatro",
     salaNombre: sala.nombre || compra.salaNombre || "Sala",
     direccion: teatro.direccion || compra.direccion || "",
-    localidad: metaDeSala.localidad || compra.localidad || "",
+    localidad: compra.localidad || "",
     funcionId: Number(funcion.id || compra.funcionId || 0) || 0,
     fechaFuncion: fecha,
     horaFuncion: hora,
-    duracion: Number(obra.duracionMinutos) || meta.duracion || 90,
+    duracion: Number(obra.duracionMinutos) || 90,
     tipo,
     tipoLabel: tipo === "vip" ? "VIP" : "Estándar",
     unitPrice,

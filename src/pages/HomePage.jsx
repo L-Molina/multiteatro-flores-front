@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import useCatalog from "../hooks/useCatalog";
 import useAuth from "../hooks/useAuth";
-import { CATEGORIAS } from "../data/catalogo";
+import { CATEGORIAS } from "../data/constantes";
 import useDocumentTitle from "../hooks/useDocumentTitle";
 import {
   MAX,

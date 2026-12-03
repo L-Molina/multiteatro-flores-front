@@ -14,8 +14,9 @@ en la base MySQL `multiteatro_db`.
   compras y detalle de compras. El historial usa `GET /api/compras`; el detalle usa
   `GET /api/compras/{id}`.
 - **Metadatos de cartelera:** la imagen, el afiche, el elenco, el género comercial, los flags de
-  publicación/preventa y el layout viven en las tablas `obra` y `sala`. `src/data/catalogo.js`
-  queda solo como fallback de bases que todavía no corrieron la migración.
+  publicación/preventa y el layout viven en las tablas `obra` y `sala`. El frontend no mantiene
+  un catálogo local: solo adapta el JSON del backend y usa un placeholder neutro cuando una obra
+  no tiene imagen cargada.
 - **En memoria del backend:** la coordinación de butacas entre sesiones (`/api/ocupacion`) y la
   bandeja de novedades (`/api/notificaciones`). Se reinician al reiniciar Spring.
 - **Imagen de obra:** el panel la sube por `POST /api/obras/imagen` (multipart, campo `archivo`)
@@ -128,9 +129,10 @@ src/
 │   ├── auth-context.js    Constantes de roles y objeto de contexto
 │   └── catalog-context.js Objeto de contexto del catálogo
 ├── data/
-│   └── catalogo.js        Fallback de metadatos para bases sin migrar
+│   └── constantes.js      Etiquetas de filtros y géneros (no son datos de obras)
 ├── hooks/                 useAuth, useCatalog, useReservas, useNotificaciones, ...
 ├── pages/                 Una página por ruta
+├── utils/formato.js       Formato de fechas, precios y normalización de butacas
 ├── utils/validacion.js    Sanitización y validaciones (email, DNI, tarjeta, etc.)
 ├── App.jsx                Definición de rutas
 ├── main.jsx               Providers + BrowserRouter
@@ -166,9 +168,9 @@ las sesiones de gestión publican un aviso al programar la primera función de u
 
 - **Estado global con Context + hooks.** `CatalogContext` es la única fuente de verdad del
   catálogo, las butacas y las compras; `AuthContext` maneja la sesión y los permisos.
-- **Adaptador de datos.** `src/api/mappers.js` traduce los contratos del backend al modelo que ya
-  usaban las pantallas. Los metadatos comerciales ya vienen de la base; el catálogo local solo
-  actúa como fallback de una base sin migrar.
+- **Adaptador de datos.** `src/api/mappers.js` traduce los contratos del backend al modelo que
+  usan las pantallas. Todos los datos de obras, teatros, salas, funciones, butacas y compras
+  vienen de la API; el frontend no contiene un catálogo mock.
 - **Rutas protegidas por sesión y rol.** `ProtectedRoute` redirige al login (guardando el destino)
   o a `/acceso-denegado`.
 - **Validación centralizada.** `utils/validacion.js` sanitiza entrada y valida email, DNI,
@@ -193,8 +195,7 @@ las sesiones de gestión publican un aviso al programar la primera función de u
   aceptable; una alternativa más robusta es una cookie `HttpOnly` + `SameSite`, que requiere
   cambios de CORS y backend.
 - La imagen, el afiche, el elenco, el género, los flags de publicación y el layout se persisten en
-  el backend. `src/data/catalogo.js` solo completa obras de bases viejas sin migrar; una obra nueva
-  sin imagen muestra un placeholder neutro, no el afiche de otra obra.
+  el backend. Una obra nueva sin imagen muestra un placeholder neutro, no el afiche de otra obra.
 - Los comprobantes se guardan en el disco local del backend. En producción conviene moverlos a un
   volumen persistente o a un bucket S3 y definir una política de retención.
 - Las bajas con dependencias responden `409` con un código de negocio (`OBRA_CON_ENTRADAS`,

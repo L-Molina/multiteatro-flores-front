@@ -213,11 +213,13 @@ export default function CompraDetallePage() {
                     Dirección
                   </span>
                   <span className="block text-on-surface mt-0.5">
-                    {compra.direccion}
+                    {compra.direccion || "Dirección a confirmar"}
                   </span>
-                  <span className="block text-on-surface-muted">
-                    {compra.localidad}
-                  </span>
+                  {compra.localidad ? (
+                    <span className="block text-on-surface-muted">
+                      {compra.localidad}
+                    </span>
+                  ) : null}
                 </div>
               </div>
             </div>

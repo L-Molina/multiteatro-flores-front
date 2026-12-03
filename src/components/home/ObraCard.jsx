@@ -2,8 +2,7 @@ import { Link } from "react-router-dom";
 import useCatalog from "../../hooks/useCatalog";
 
 export default function ObraCard({ obra }) {
-  const { funcionesDeObra, formatARS } = useCatalog();
-  const funciones = funcionesDeObra(obra.id);
+  const { formatARS } = useCatalog();
 
   return (
     <article className="obra-card group flex flex-col bg-[#0e241c] border border-[#1b4234] rounded-xl overflow-hidden shadow-lg hover:shadow-2xl hover:border-secondary/50 transition-[transform,box-shadow] transform-gpu duration-300">

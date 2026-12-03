@@ -528,7 +528,9 @@ export default function RegisterPage() {
                     <option value="">Seleccioná un teatro...</option>
                     {teatros.map((teatro) => (
                       <option key={teatro.id} value={teatro.id}>
-                        {teatro.nombre} — {teatro.localidad}
+                        {teatro.localidad
+                          ? `${teatro.nombre} — ${teatro.localidad}`
+                          : teatro.nombre}
                       </option>
                     ))}
                   </select>

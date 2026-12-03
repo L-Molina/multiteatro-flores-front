@@ -17,12 +17,12 @@ import {
   formatFecha,
   normalizarButaca,
   precioDe,
-} from "../data/catalogo";
+} from "../utils/formato";
 
 /* Catálogo real: obras, funciones y teatros públicos desde Spring Boot;
    salas, butacas, compras y entradas después del login (el backend las
-   protege con Bearer token). Los metadatos de obra y sala ya se persisten en
-   la base; el catálogo local solo se usa como fallback de bases sin migrar. */
+   protege con Bearer token). No hay datos mock en el frontend: las imágenes,
+   textos y precios se muestran a partir de lo que devuelve la API. */
 
 const resumenHorario = (funciones) => {
   const dias = [

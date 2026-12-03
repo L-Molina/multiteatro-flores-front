@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { normalizarButaca } from '../data/catalogo'
+import { normalizarButaca } from '../utils/formato'
 import { API_BASE } from '../api/client'
 
 /* Reservas temporales de butacas compartidas entre pestañas y cuentas.
