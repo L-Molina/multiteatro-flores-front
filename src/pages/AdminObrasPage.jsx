@@ -54,13 +54,13 @@ export default function AdminObrasPage() {
   useDocumentTitle("Gestión de Obras");
   const {
     obras,
-    salas,
     funciones,
     getSala,
     cargarAsientosDeFunciones,
     addObra,
     updateObra,
     deleteObra,
+    subirImagenObra,
     formatARS,
   } = useCatalog();
   const navigate = useNavigate();
@@ -77,6 +77,7 @@ export default function AdminObrasPage() {
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
   const [imageError, setImageError] = useState("");
+  const [imageFile, setImageFile] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
   const [nowIso] = useState(() => new Date().toISOString().slice(0, 16));
@@ -121,6 +122,7 @@ export default function AdminObrasPage() {
     setGeneroOtro("");
     setFormError("");
     setImageError("");
+    setImageFile(null);
     setModalOpen(true);
   };
 
@@ -137,14 +139,15 @@ export default function AdminObrasPage() {
       duracion: obra.duracion,
       schedule: obra.schedule || "Función a confirmar",
       sinopsis: obra.sinopsis,
-      img: obra.img || obra.afiche || "",
-      afiche: obra.afiche || obra.img || "",
+      img: obra.imagenPropia ? obra.img || obra.afiche || "" : "",
+      afiche: obra.imagenPropia ? obra.afiche || obra.img || "" : "",
       publicada: obra.publicada !== false,
       preventa: obra.preventa !== false,
     });
     setGeneroOtro(generoConocido ? "" : obra.genero);
     setFormError("");
     setImageError("");
+    setImageFile(null);
     setModalOpen(true);
   };
 
@@ -168,6 +171,7 @@ export default function AdminObrasPage() {
         return;
       }
       setImageError("");
+      setImageFile(file);
       setForm((prev) => ({ ...prev, img: dataUrl, afiche: dataUrl }));
     };
     reader.onerror = () => {
@@ -225,13 +229,18 @@ export default function AdminObrasPage() {
         limpiarTexto(form.schedule, MAX.schedule).trim() ||
         "Función a confirmar",
     };
-    if (!payload.img) {
+    if (!payload.img && !imageFile) {
       delete payload.img;
       delete payload.afiche;
     }
     setSaving(true);
     setFormError("");
     try {
+      if (imageFile) {
+        const url = await subirImagenObra(imageFile);
+        payload.img = url;
+        payload.afiche = url;
+      }
       if (editing) {
         await updateObra(editing.id, payload);
         showToast(`Obra "${payload.titulo}" actualizada correctamente.`);
@@ -239,6 +248,7 @@ export default function AdminObrasPage() {
         await addObra(payload);
         showToast(`Obra "${payload.titulo}" creada y publicada en cartelera.`);
       }
+      setImageFile(null);
       setModalOpen(false);
       setEditing(null);
     } catch (error) {

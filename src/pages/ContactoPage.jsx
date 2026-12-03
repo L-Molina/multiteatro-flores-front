@@ -1,5 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { api } from '../api/client'
+import useAuth from '../hooks/useAuth'
 import useToast from '../hooks/useToast'
 import Toast from '../components/ui/Toast'
 import useDocumentTitle from '../hooks/useDocumentTitle'
@@ -29,21 +31,35 @@ const INITIAL = {
 
 export default function ContactoPage() {
   useDocumentTitle('Contacto')
+  const { user } = useAuth()
   const [form, setForm] = useState(INITIAL)
   const [error, setError] = useState('')
   const [sent, setSent] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
   const { message, tone, showToast } = useToast()
+
+  useEffect(() => {
+    if (!user) return
+    setForm((prev) => ({
+      ...prev,
+      nombre: prev.nombre || limpiarTexto(user.nombre || '', MAX.nombre),
+      email: prev.email || String(user.email || '').slice(0, MAX.email),
+    }))
+  }, [user])
 
   const update = (name, value) => {
     setForm((prev) => ({ ...prev, [name]: value }))
     setError('')
   }
 
-  const onSubmit = (event) => {
+  const onSubmit = async (event) => {
     event.preventDefault()
+    if (submitting) return
+
     const nombre = form.nombre.trim()
     const email = form.email.trim()
     const mensaje = form.mensaje.trim()
+    const motivo = form.motivo
 
     if (!nombre || !email || !mensaje) {
       setError('Completá nombre, correo y mensaje para continuar.')
@@ -62,9 +78,24 @@ export default function ContactoPage() {
       return
     }
 
-    setForm(INITIAL)
-    setSent(true)
-    showToast('¡Consulta enviada! Te responderemos a la brevedad.')
+    setSubmitting(true)
+    setError('')
+    try {
+      const data = await api.post(
+        '/contacto',
+        { nombre, email, motivo, mensaje },
+        { auth: false },
+      )
+      setForm(INITIAL)
+      setSent(true)
+      showToast(data?.mensaje || '¡Consulta enviada! Te responderemos a la brevedad.')
+    } catch (err) {
+      setSent(false)
+      setError(err?.message || 'No pudimos enviar tu consulta. Intentá de nuevo.')
+      showToast('No pudimos enviar tu consulta.', 'error')
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -151,10 +182,11 @@ export default function ContactoPage() {
           ) : null}
           <button
             type="submit"
-            className="self-start inline-flex items-center gap-2 px-5 py-3 rounded-lg bg-secondary hover:bg-secondary-hover text-[#071510] text-xs font-extrabold uppercase tracking-wider transition-colors"
+            disabled={submitting}
+            className="self-start inline-flex items-center gap-2 px-5 py-3 rounded-lg bg-secondary hover:bg-secondary-hover text-[#071510] text-xs font-extrabold uppercase tracking-wider transition-colors disabled:opacity-60 disabled:pointer-events-none"
           >
             <span className="material-symbols-outlined text-lg">send</span>
-            Enviar consulta
+            {submitting ? 'Enviando…' : 'Enviar consulta'}
           </button>
           {sent ? (
             <p className="text-xs text-primary" role="status">
@@ -162,8 +194,7 @@ export default function ContactoPage() {
             </p>
           ) : null}
           <p className="text-[11px] text-ivory-muted/70">
-            Prototipo: el formulario no envía datos reales, solo simula la confirmación. Tus datos
-            se usan únicamente para responderte. Ver{' '}
+            Tus datos se usan únicamente para responderte. Ver{' '}
             <Link className="text-secondary hover:underline" to="/privacidad">
               política de privacidad
             </Link>

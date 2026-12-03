@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="640" viewBox="0 0 480 640" role="img" aria-label="Imagen de obra pendiente">
+  <defs>
+    <linearGradient id="fondo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0d1f19"/>
+      <stop offset="1" stop-color="#071510"/>
+    </linearGradient>
+  </defs>
+  <rect width="480" height="640" fill="url(#fondo)"/>
+  <g fill="none" stroke="#c6f6d5" stroke-opacity="0.25" stroke-width="2">
+    <rect x="48" y="48" width="384" height="544" rx="12"/>
+  </g>
+  <g fill="#c6f6d5" text-anchor="middle" font-family="Georgia, serif">
+    <text x="240" y="300" font-size="34">Multiteatro</text>
+    <text x="240" y="344" font-size="20" opacity="0.7">Imagen pendiente</text>
+  </g>
+</svg>

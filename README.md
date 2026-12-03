@@ -13,11 +13,15 @@ en la base MySQL `multiteatro_db`.
 - **Persistido en el backend:** usuarios, obras, teatros, salas, butacas, funciones, compras y
   compras y detalle de compras. El historial usa `GET /api/compras`; el detalle usa
   `GET /api/compras/{id}`.
+- **Metadatos de cartelera:** la imagen, el afiche, el elenco, el género comercial, los flags de
+  publicación/preventa y el layout viven en las tablas `obra` y `sala`. `src/data/catalogo.js`
+  queda solo como fallback de bases que todavía no corrieron la migración.
 - **En memoria del backend:** la coordinación de butacas entre sesiones (`/api/ocupacion`) y la
   bandeja de novedades (`/api/notificaciones`). Se reinician al reiniciar Spring.
-- **Solo en el frontend:** imagen, elenco, género comercial y flags de publicación se completan
-  desde `src/data/catalogo.js` porque la base no los modela. El DNI, teléfono, localidad del
-  titular, el método de pago y la URL del comprobante se persisten en la tabla `compra`.
+- **Imagen de obra:** el panel la sube por `POST /api/obras/imagen` (multipart, campo `archivo`)
+  y el backend la guarda en `uploads/obras` (configurable con `app.uploads.obras-dir`). La URL
+  pública se sirve desde `/uploads/obras/**` y se persiste en `obra.imagen_url` /
+  `obra.afiche_url`.
 - **Comprobante de transferencia:** el archivo se sube a `uploads/comprobantes` (configurable con
   `app.uploads.comprobantes-dir`) y la compra guarda su URL y nombre original. Se descarga por
   `GET /api/compras/{id}/comprobante` con token; no se sirve como archivo estático.
@@ -124,7 +128,7 @@ src/
 │   ├── auth-context.js    Constantes de roles y objeto de contexto
 │   └── catalog-context.js Objeto de contexto del catálogo
 ├── data/
-│   └── catalogo.js        Metadatos locales (imagen, elenco, género, layout)
+│   └── catalogo.js        Fallback de metadatos para bases sin migrar
 ├── hooks/                 useAuth, useCatalog, useReservas, useNotificaciones, ...
 ├── pages/                 Una página por ruta
 ├── utils/validacion.js    Sanitización y validaciones (email, DNI, tarjeta, etc.)
@@ -163,7 +167,8 @@ las sesiones de gestión publican un aviso al programar la primera función de u
 - **Estado global con Context + hooks.** `CatalogContext` es la única fuente de verdad del
   catálogo, las butacas y las compras; `AuthContext` maneja la sesión y los permisos.
 - **Adaptador de datos.** `src/api/mappers.js` traduce los contratos del backend al modelo que ya
-  usaban las pantallas. Lo que la base no guarda se completa con metadatos locales.
+  usaban las pantallas. Los metadatos comerciales ya vienen de la base; el catálogo local solo
+  actúa como fallback de una base sin migrar.
 - **Rutas protegidas por sesión y rol.** `ProtectedRoute` redirige al login (guardando el destino)
   o a `/acceso-denegado`.
 - **Validación centralizada.** `utils/validacion.js` sanitiza entrada y valida email, DNI,
@@ -187,7 +192,9 @@ las sesiones de gestión publican un aviso al programar la primera función de u
 - Guardar el token en `localStorage` o `sessionStorage` es vulnerable a XSS. Para una demo es
   aceptable; una alternativa más robusta es una cookie `HttpOnly` + `SameSite`, que requiere
   cambios de CORS y backend.
-- El backend no modela imagen, elenco, género ni flags de publicación; se completan localmente.
+- La imagen, el afiche, el elenco, el género, los flags de publicación y el layout se persisten en
+  el backend. `src/data/catalogo.js` solo completa obras de bases viejas sin migrar; una obra nueva
+  sin imagen muestra un placeholder neutro, no el afiche de otra obra.
 - Los comprobantes se guardan en el disco local del backend. En producción conviene moverlos a un
   volumen persistente o a un bucket S3 y definir una política de retención.
 - Las bajas con dependencias responden `409` con un código de negocio (`OBRA_CON_ENTRADAS`,

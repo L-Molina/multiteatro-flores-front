@@ -60,17 +60,6 @@ export default function TrendCarousel() {
 
       <div className="relative z-10 h-full max-w-7xl mx-auto px-4 sm:px-8 flex flex-col justify-end pb-8 sm:pb-12">
         <div className="max-w-3xl flex flex-col items-start gap-4">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#071510]/85 backdrop-blur border border-[#1b4234] px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-secondary">
-              <span className="material-symbols-outlined text-[0.95rem]">
-                local_fire_department
-              </span>
-              #{safeActive + 1} en tendencia
-            </span>
-            <span className="inline-flex rounded-full bg-secondary text-[#071510] px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-wider">
-              {obra.genero.split('•')[0].trim()}
-            </span>
-          </div>
 
           <h2
             className="text-4xl sm:text-6xl lg:text-7xl xl:text-8xl font-extrabold tracking-tight leading-[0.95] text-white drop-shadow-2xl"

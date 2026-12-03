@@ -4,7 +4,6 @@ import useCatalog from "../../hooks/useCatalog";
 export default function ObraCard({ obra }) {
   const { funcionesDeObra, formatARS } = useCatalog();
   const funciones = funcionesDeObra(obra.id);
-  const ultimas = funciones.some((funcion) => funcion.estado === "Últimas");
 
   return (
     <article className="obra-card group flex flex-col bg-[#0e241c] border border-[#1b4234] rounded-xl overflow-hidden shadow-lg hover:shadow-2xl hover:border-secondary/50 transition-[transform,box-shadow] transform-gpu duration-300">
@@ -27,17 +26,6 @@ export default function ObraCard({ obra }) {
 
       <div className="p-4 flex flex-col flex-1 justify-between gap-4">
         <div className="flex flex-col gap-1.5">
-          <div className="flex items-center gap-1.5 text-secondary text-xs font-semibold">
-            {ultimas ? (
-              <span className="px-2 py-0.5 rounded bg-tertiary-btn text-white text-[11px] font-semibold">
-                Últimas funciones
-              </span>
-            ) : (
-              <span className="px-2 py-0.5 rounded bg-secondary text-[#0e241c] text-[11px] font-semibold">
-                En Venta
-              </span>
-            )}
-          </div>
           <h3 className="obra-title text-base font-bold text-white leading-tight">
             {obra.titulo}
           </h3>

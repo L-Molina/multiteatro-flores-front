@@ -1,8 +1,5 @@
 import { createContext } from 'react'
 
-/* Roles disponibles en el prototipo. El rol define qué módulos puede usar
-   cada cuenta: el Superadmin gestiona todo, el Dueño solo su teatro y el
-   Usuario común únicamente la experiencia de compra y su historial. */
 export const ROLES = {
   SUPERADMIN: 'superadmin',
   DUENO: 'dueno',
@@ -40,6 +37,4 @@ export const ROLES_GESTION = [ROLES.SUPERADMIN, ROLES.DUENO]
 
 export const roleLabel = (rol) => ROLE_LABELS[rol] || 'Usuario'
 
-/* Contexto de autenticación: expone la sesión y las acciones de login,
-   registro y logout a cualquier componente sin pasar props por todo el árbol. */
 export const AuthContext = createContext(null)

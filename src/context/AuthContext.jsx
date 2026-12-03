@@ -10,21 +10,6 @@ import {
 import { mapUsuario } from '../api/mappers'
 import { normalizarEmail } from '../utils/validacion'
 
-/* Sesión real contra POST /api/auth/login.
-
-   El backend devuelve { token, usuario, expiraEn } y el token se manda como
-   Authorization: Bearer en cada request. El token se guarda en sessionStorage
-   por defecto (sobrevive a recargar) o en localStorage si el usuario marca
-   "Mantener mi sesión iniciada" (sobrevive a cerrar el navegador).
-
-   Al recargar, GET /api/auth/me rehidrata la identidad (nombre, email y rol).
-   DNI, teléfono, localidad y el rol elegido en el formulario de registro son
-   datos solo del frontend y no se recuperan tras una recarga.
-
-   El backend guarda el registro como CLIENTE. El rol elegido en el formulario
-   se aplica a la sesión local (comportamiento de la demo), como hacía el
-   prototipo antes de conectarse a la API. */
-
 const TEATROS_PUBLICOS = '/teatros'
 
 export function AuthProvider({ children }) {

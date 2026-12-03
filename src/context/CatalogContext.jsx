@@ -3,7 +3,6 @@ import { CatalogContext } from "./catalog-context";
 import useAuth from "../hooks/useAuth";
 import { api, ApiError } from "../api/client";
 import {
-  categoriaDesdeGenero,
   mapAsiento,
   mapCompra,
   mapFuncion,
@@ -22,8 +21,8 @@ import {
 
 /* Catálogo real: obras, funciones y teatros públicos desde Spring Boot;
    salas, butacas, compras y entradas después del login (el backend las
-   protege con Bearer token). Los campos que la base no guarda (imagen,
-   elenco, género, flags, layout) se completan localmente en los mappers. */
+   protege con Bearer token). Los metadatos de obra y sala ya se persisten en
+   la base; el catálogo local solo se usa como fallback de bases sin migrar. */
 
 const resumenHorario = (funciones) => {
   const dias = [
@@ -41,6 +40,30 @@ const resumenHorario = (funciones) => {
   return dias.length ? dias.join(" • ") : "Función a confirmar";
 };
 
+/* La obra viaja completa al backend: imagen, afiche, elenco, genero y flags
+   ya no se completan en un overlay local. */
+const cuerpoObra = (payload) => {
+  const tipo = tipoDesdeGenero(payload.genero);
+  const body = {
+    titulo: payload.titulo,
+    tipo,
+    precio: Number(payload.precio) || 0,
+    clasificacion: payload.clasificacion || "ATP",
+    descripcion: payload.sinopsis || "",
+    duracionMinutos: Number(payload.duracion) || 90,
+    elenco: payload.elenco || "Compañía independiente",
+    genero: payload.genero || "Teatro • Comedia",
+    publicada: payload.publicada !== false,
+    preventa: payload.preventa !== false,
+  };
+  if (payload.img) {
+    body.imagenUrl = payload.img;
+    body.aficheUrl = payload.afiche || payload.img;
+  }
+  if (payload.layout) body.layout = payload.layout;
+  return body;
+};
+
 export function CatalogProvider({ children }) {
   const { user } = useAuth();
   const [rawObras, setRawObras] = useState([]);
@@ -49,7 +72,6 @@ export function CatalogProvider({ children }) {
   const [rawSalas, setRawSalas] = useState([]);
   const [rawAsientos, setRawAsientos] = useState([]);
   const [rawCompras, setRawCompras] = useState([]);
-  const [overlayObras, setOverlayObras] = useState({});
   const [asientosPorFuncion, setAsientosPorFuncion] = useState(() => {
     const cache = {};
     return Object.fromEntries(Object.entries(cache));
@@ -146,7 +168,6 @@ export function CatalogProvider({ children }) {
     () =>
       rawObras.map((obra) => {
         const base = mapObra(obra);
-        const extra = overlayObras[base.id] || {};
         const propias = funciones
           .filter(
             (funcion) =>
@@ -157,14 +178,10 @@ export function CatalogProvider({ children }) {
           );
         return {
           ...base,
-          ...extra,
-          categoria: extra.genero
-            ? categoriaDesdeGenero(extra.genero)
-            : base.categoria,
-          schedule: extra.schedule || resumenHorario(propias),
+          schedule: resumenHorario(propias),
         };
       }),
-    [rawObras, overlayObras, funciones]
+    [rawObras, funciones]
   );
 
   const teatros = useMemo(() => rawTeatros.map(mapTeatro), [rawTeatros]);
@@ -284,32 +301,14 @@ export function CatalogProvider({ children }) {
     [guardarAsientos]
   );
 
-  const extrasObra = (payload) => ({
-    genero: payload.genero,
-    categoria: categoriaDesdeGenero(payload.genero),
-    elenco: payload.elenco,
-    img: payload.img,
-    afiche: payload.afiche,
-    vip: payload.vip != null ? Number(payload.vip) : undefined,
-    publicada: payload.publicada !== false,
-    preventa: payload.preventa !== false,
-    schedule: payload.schedule,
-  });
+  const subirImagenObra = useCallback(async (file) => {
+    const subida = await api.upload("/obras/imagen", file);
+    return subida?.url || subida;
+  }, []);
 
   const addObra = useCallback(
     async (payload) => {
-      const creada = await api.post("/obras", {
-        titulo: payload.titulo,
-        tipo: tipoDesdeGenero(payload.genero),
-        precio: Number(payload.precio) || 0,
-        clasificacion: payload.clasificacion || "ATP",
-        descripcion: payload.sinopsis || "",
-        duracionMinutos: Number(payload.duracion) || 90,
-      });
-      setOverlayObras((prev) => ({
-        ...prev,
-        [creada.id]: extrasObra(payload),
-      }));
+      const creada = await api.post("/obras", cuerpoObra(payload));
       await cargarPublico();
       return creada;
     },
@@ -318,15 +317,7 @@ export function CatalogProvider({ children }) {
 
   const updateObra = useCallback(
     async (id, payload) => {
-      const actualizada = await api.put(`/obras/${id}`, {
-        titulo: payload.titulo,
-        tipo: tipoDesdeGenero(payload.genero),
-        precio: Number(payload.precio) || 0,
-        clasificacion: payload.clasificacion || "ATP",
-        descripcion: payload.sinopsis || "",
-        duracionMinutos: Number(payload.duracion) || 90,
-      });
-      setOverlayObras((prev) => ({ ...prev, [id]: extrasObra(payload) }));
+      const actualizada = await api.put(`/obras/${id}`, cuerpoObra(payload));
       await cargarPublico();
       return actualizada;
     },
@@ -460,6 +451,10 @@ export function CatalogProvider({ children }) {
       await api.put(`/salas/${id}`, {
         nombre: payload.nombre || sala.nombre,
         capacidad,
+        layout: payload.layout || sala.layout,
+        filas,
+        columnas,
+        vipFilas,
       });
       await sincronizarButacas(id, filas, columnas, vipFilas);
       await recargarSalas();
@@ -582,7 +577,6 @@ export function CatalogProvider({ children }) {
   );
 
   const resetCatalogo = useCallback(async () => {
-    setOverlayObras({});
     cacheAsientos.current = {};
     setAsientosPorFuncion({});
     await cargarPublico();
@@ -610,6 +604,7 @@ export function CatalogProvider({ children }) {
       addObra,
       updateObra,
       deleteObra,
+      subirImagenObra,
       addFuncion,
       updateFuncion,
       deleteFuncion,
@@ -646,6 +641,7 @@ export function CatalogProvider({ children }) {
       addObra,
       updateObra,
       deleteObra,
+      subirImagenObra,
       addFuncion,
       updateFuncion,
       deleteFuncion,

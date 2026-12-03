@@ -92,7 +92,7 @@ export default function Header() {
   }
 
   return (
-    <header className="fixed top-0 left-0 right-0 w-full z-50 bg-nav-bg/95 backdrop-blur-md border-b border-nav-border shadow-[0_4px_20px_rgba(0,0,0,0.35)]">
+    <header className="fixed top-0 left-0 right-0 w-full z-50 bg-nav-bg backdrop-blur-md border-b border-nav-border shadow-[0_4px_20px_rgba(0,0,0,0.35)]">
       <div className="h-20 w-full px-4 lg:px-8 max-w-7xl mx-auto flex items-center justify-between gap-4">
         <div className="flex items-center gap-6 shrink-0">
           <Link className="flex items-center shrink-0" to="/" onClick={closeMenus}>
