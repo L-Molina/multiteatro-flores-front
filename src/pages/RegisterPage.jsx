@@ -161,11 +161,7 @@ export default function RegisterPage() {
       return;
     }
 
-    navigate(
-      safeNext ||
-        (result.user.rol === ROLES.USUARIO ? "/compras" : "/admin/funciones"),
-      { replace: true }
-    );
+    navigate(safeNext || "/", { replace: true });
   };
 
   return (

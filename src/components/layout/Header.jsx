@@ -124,11 +124,6 @@ export default function Header() {
               {item.label}
             </NavLink>
           ))}
-          {user ? (
-            <NavLink className={linkClass} to="/compras" onClick={closeMenus}>
-              Mis compras
-            </NavLink>
-          ) : null}
         </nav>
 
         <div ref={actionsRef} className="flex items-center gap-2 sm:gap-2.5">
@@ -311,6 +306,15 @@ export default function Header() {
                           onClick={closeMenus}
                         >
                           Obras y cartelera
+                        </Link>
+                      ) : null}
+                      {user.rol === ROLES.SUPERADMIN ? (
+                        <Link
+                          className="px-4 py-2.5 text-sm text-on-surface hover:bg-[#133025] transition-colors"
+                          to="/admin/usuarios"
+                          onClick={closeMenus}
+                        >
+                          Usuarios y roles
                         </Link>
                       ) : null}
                       {user.rol === ROLES.SUPERADMIN || user.rol === ROLES.DUENO ? (

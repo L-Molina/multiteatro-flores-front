@@ -10,6 +10,7 @@ import CheckoutPage from "./pages/CheckoutPage";
 import AdminObrasPage from "./pages/AdminObrasPage";
 import AdminFuncionesPage from "./pages/AdminFuncionesPage";
 import AdminValidacionPage from "./pages/AdminValidacionPage";
+import AdminUsuariosPage from "./pages/AdminUsuariosPage";
 import QuienesSomosPage from "./pages/QuienesSomosPage";
 import FaqPage from "./pages/FaqPage";
 import ContactoPage from "./pages/ContactoPage";
@@ -69,6 +70,14 @@ export default function App() {
             element={
               <ProtectedRoute roles={[ROLES.SUPERADMIN]}>
                 <AdminValidacionPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="admin/usuarios"
+            element={
+              <ProtectedRoute roles={[ROLES.SUPERADMIN]}>
+                <AdminUsuariosPage />
               </ProtectedRoute>
             }
           />

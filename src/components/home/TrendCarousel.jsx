@@ -47,7 +47,7 @@ export default function TrendCarousel() {
       <div key={obra.id} className="hero-slide absolute inset-0">
         <img
           className="absolute inset-0 w-full h-full object-cover object-center"
-          src={obra.img}
+          src={obra.banner || obra.img}
           alt=""
         />
         <div className="absolute inset-0 bg-gradient-to-r from-[#071510] via-[#071510]/30 to-[#071510]/10" />

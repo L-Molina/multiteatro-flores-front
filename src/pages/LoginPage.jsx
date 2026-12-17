@@ -9,12 +9,6 @@ import {
   quitarControlChars,
 } from "../utils/validacion";
 
-const HOME_POR_ROL = {
-  [ROLES.SUPERADMIN]: "/admin/funciones",
-  [ROLES.DUENO]: "/admin/funciones",
-  [ROLES.USUARIO]: "/",
-};
-
 export default function LoginPage() {
   useDocumentTitle("Iniciar sesión");
   const { user, login, logout } = useAuth();
@@ -63,7 +57,7 @@ export default function LoginPage() {
       setError(result.error);
       return;
     }
-    navigate(safeNext || HOME_POR_ROL[result.user.rol] || "/", {
+    navigate(safeNext || "/", {
       replace: true,
     });
   };

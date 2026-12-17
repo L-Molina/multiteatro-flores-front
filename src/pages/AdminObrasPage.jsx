@@ -27,6 +27,7 @@ const EMPTY_FORM = {
   sinopsis: "",
   img: "",
   afiche: "",
+  banner: "",
   publicada: true,
   preventa: true,
 };
@@ -78,6 +79,8 @@ export default function AdminObrasPage() {
   const [saving, setSaving] = useState(false);
   const [imageError, setImageError] = useState("");
   const [imageFile, setImageFile] = useState(null);
+  const [bannerError, setBannerError] = useState("");
+  const [bannerFile, setBannerFile] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
   const [nowIso] = useState(() => new Date().toISOString().slice(0, 16));
@@ -123,6 +126,8 @@ export default function AdminObrasPage() {
     setFormError("");
     setImageError("");
     setImageFile(null);
+    setBannerError("");
+    setBannerFile(null);
     setModalOpen(true);
   };
 
@@ -141,6 +146,7 @@ export default function AdminObrasPage() {
       sinopsis: obra.sinopsis,
       img: obra.imagenPropia ? obra.img || obra.afiche || "" : "",
       afiche: obra.imagenPropia ? obra.afiche || obra.img || "" : "",
+      banner: obra.banner || "",
       publicada: obra.publicada !== false,
       preventa: obra.preventa !== false,
     });
@@ -148,6 +154,8 @@ export default function AdminObrasPage() {
     setFormError("");
     setImageError("");
     setImageFile(null);
+    setBannerError("");
+    setBannerFile(null);
     setModalOpen(true);
   };
 
@@ -176,6 +184,35 @@ export default function AdminObrasPage() {
     };
     reader.onerror = () => {
       setImageError("No pudimos leer la imagen. Probá con otro archivo.");
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const seleccionarBanner = (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setBannerError("El archivo debe ser una imagen (JPG, PNG, WEBP o SVG).");
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setBannerError("La imagen no puede superar los 2 MB.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = typeof reader.result === "string" ? reader.result : "";
+      if (!dataUrl) {
+        setBannerError("No pudimos leer la imagen. Probá con otro archivo.");
+        return;
+      }
+      setBannerError("");
+      setBannerFile(file);
+      setForm((prev) => ({ ...prev, banner: dataUrl }));
+    };
+    reader.onerror = () => {
+      setBannerError("No pudimos leer la imagen. Probá con otro archivo.");
     };
     reader.readAsDataURL(file);
   };
@@ -241,6 +278,9 @@ export default function AdminObrasPage() {
         payload.img = url;
         payload.afiche = url;
       }
+      if (bannerFile) {
+        payload.banner = await subirImagenObra(bannerFile);
+      }
       if (editing) {
         await updateObra(editing.id, payload);
         showToast(`Obra "${payload.titulo}" actualizada correctamente.`);
@@ -249,6 +289,7 @@ export default function AdminObrasPage() {
         showToast(`Obra "${payload.titulo}" creada y publicada en cartelera.`);
       }
       setImageFile(null);
+      setBannerFile(null);
       setModalOpen(false);
       setEditing(null);
     } catch (error) {
@@ -729,6 +770,51 @@ export default function AdminObrasPage() {
               {imageError ? (
                 <p className="text-[11px] text-tertiary" role="alert">
                   {imageError}
+                </p>
+              ) : null}
+            </div>
+          </div>
+          <div className="flex flex-col sm:flex-row gap-4 rounded-lg border border-panel-border bg-surface-dark p-3">
+            <div className="w-32 h-20 shrink-0 rounded-lg overflow-hidden border border-panel-border bg-surface-card flex items-center justify-center">
+              {form.banner ? (
+                <img
+                  className="w-full h-full object-cover"
+                  src={form.banner}
+                  alt="Previsualización del banner"
+                />
+              ) : (
+                <span className="material-symbols-outlined text-2xl text-on-surface-muted">
+                  panorama
+                </span>
+              )}
+            </div>
+            <div className="flex flex-col gap-2 min-w-0">
+              <span className="admin-label">Banner del carrusel (opcional)</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <label
+                  htmlFor="obra-banner"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-surface-card border border-panel-border hover:bg-surface-elevated text-on-surface text-[11px] font-extrabold uppercase tracking-wider cursor-pointer transition-colors"
+                >
+                  <span className="material-symbols-outlined text-base">
+                    add_photo_alternate
+                  </span>
+                  {form.banner ? "Cambiar banner" : "Subir banner"}
+                </label>
+                <input
+                  id="obra-banner"
+                  type="file"
+                  accept="image/*"
+                  className="sr-only"
+                  onChange={seleccionarBanner}
+                />
+              </div>
+              <p className="text-[11px] text-on-surface-muted leading-relaxed">
+                Imagen horizontal para el fondo del detalle y el carrusel de
+                tendencias. Si no se sube, se usa la imagen principal.
+              </p>
+              {bannerError ? (
+                <p className="text-[11px] text-tertiary" role="alert">
+                  {bannerError}
                 </p>
               ) : null}
             </div>

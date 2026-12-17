@@ -12,6 +12,9 @@ const imagenDesdeBackend = (obra) =>
 const aficheDesdeBackend = (obra) =>
   obra?.aficheUrl || obra?.afiche_url || null;
 
+const bannerDesdeBackend = (obra) =>
+  obra?.bannerUrl || obra?.banner_url || null;
+
 const GENERO_POR_TIPO = {
   TEATRAL: "Teatro • Comedia",
   STAND_UP: "Stand-Up",
@@ -71,6 +74,7 @@ export function mapObra(obra) {
   const genero = obra.genero || generoDesdeTipo(tipo);
   const img = imagenDesdeBackend(obra) || PLACEHOLDER_OBRA;
   const afiche = aficheDesdeBackend(obra) || img;
+  const banner = bannerDesdeBackend(obra) || "";
   const publicada = obra.publicada != null ? Boolean(obra.publicada) : true;
   const preventa = obra.preventa != null ? Boolean(obra.preventa) : true;
   const imagenPropia = Boolean(
@@ -88,6 +92,7 @@ export function mapObra(obra) {
     sinopsis: obra.descripcion || "Sinopsis a confirmar.",
     img,
     afiche,
+    banner,
     imagenPropia,
     precio,
     vip: precio > 0 ? Math.round(precio * 1.3) : 0,

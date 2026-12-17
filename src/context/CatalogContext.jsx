@@ -21,8 +21,7 @@ import {
 
 /* Catálogo real: obras, funciones y teatros públicos desde Spring Boot;
    salas, butacas, compras y entradas después del login (el backend las
-   protege con Bearer token). No hay datos mock en el frontend: las imágenes,
-   textos y precios se muestran a partir de lo que devuelve la API. */
+   protege con Bearer token). */
 
 const resumenHorario = (funciones) => {
   const dias = [
@@ -60,6 +59,7 @@ const cuerpoObra = (payload) => {
     body.imagenUrl = payload.img;
     body.aficheUrl = payload.afiche || payload.img;
   }
+  if (payload.banner) body.bannerUrl = payload.banner;
   if (payload.layout) body.layout = payload.layout;
   return body;
 };

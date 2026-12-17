@@ -54,7 +54,7 @@ export default function ObraDetallePage() {
         <div className="absolute inset-0">
           <img
             className="w-full h-full object-cover opacity-20"
-            src={obra.img}
+            src={obra.banner || obra.img}
             alt=""
           />
           <div className="absolute inset-0 bg-gradient-to-r from-[#071510] via-[#071510]/92 to-[#071510]/60" />

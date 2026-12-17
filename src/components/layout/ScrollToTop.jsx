@@ -1,10 +1,19 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { useLocation } from 'react-router-dom'
 
 export default function ScrollToTop() {
-  const { pathname, hash, key } = useLocation()
+  const { pathname, hash, search } = useLocation()
+  const previa = useRef({ pathname: null, search: null, hash: null })
 
   useEffect(() => {
+    const mismaRuta = previa.current.pathname === pathname
+    const mismaQuery = previa.current.search === search
+    const hashNuevo = Boolean(hash) && previa.current.hash !== hash
+    previa.current = { pathname, search, hash }
+
+    // Cambiar filtros o buscador (query) sin navegar a un ancla no debe mover el scroll.
+    if (mismaRuta && !mismaQuery && !hashNuevo) return
+
     if (!hash) {
       window.scrollTo({ top: 0, behavior: 'auto' })
       return
@@ -28,7 +37,7 @@ export default function ScrollToTop() {
 
     buscar()
     return () => clearTimeout(timer)
-  }, [pathname, hash, key])
+  }, [pathname, hash, search])
 
   return null
 }

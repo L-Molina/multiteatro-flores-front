@@ -9,9 +9,6 @@ export default function Layout() {
   const [loadedPath, setLoadedPath] = useState(null)
   const loading = loadedPath !== pathname
 
-  /* La pantalla de carga se muestra en cada cambio de ruta. Las páginas de
-     gestión/ABM tienen una duración apenas mayor para que la transición se
-     perciba como una sincronización real del panel. */
   useEffect(() => {
     const duration = pathname.startsWith('/admin') ? 900 : 480
     const timer = window.setTimeout(() => setLoadedPath(pathname), duration)

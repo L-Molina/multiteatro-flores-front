@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import useCatalog from "../hooks/useCatalog";
 import useAuth from "../hooks/useAuth";
+import { api } from "../api/client";
 import { CATEGORIAS } from "../data/constantes";
 import useDocumentTitle from "../hooks/useDocumentTitle";
 import {
@@ -21,8 +22,10 @@ export default function HomePage() {
   const [params, setParams] = useSearchParams();
   const [email, setEmail] = useState("");
   const [newsletterError, setNewsletterError] = useState("");
-  const [subscribedFor, setSubscribedFor] = useState(null);
-  const subscribed = Boolean(user) && subscribedFor === user.email;
+  const [newsletterMessage, setNewsletterMessage] = useState("");
+  const [newsletterSending, setNewsletterSending] = useState(false);
+  const [subscribedEmail, setSubscribedEmail] = useState("");
+  const subscribed = Boolean(subscribedEmail);
 
   const categoria = params.get("categoria") || "todos";
   const buscar = (params.get("buscar") || "").trim();
@@ -72,8 +75,9 @@ export default function HomePage() {
     setParams(next);
   };
 
-  const enviarNewsletter = (event) => {
+  const enviarNewsletter = async (event) => {
     event.preventDefault();
+    if (newsletterSending) return;
     const value = normalizarEmail(email);
     if (!value) {
       setNewsletterError("Ingresá tu correo electrónico para suscribirte.");
@@ -86,8 +90,26 @@ export default function HomePage() {
       return;
     }
     setNewsletterError("");
-    setSubscribedFor(user?.email || "");
-    setEmail("");
+    setNewsletterMessage("");
+    setNewsletterSending(true);
+    try {
+      const data = await api.post(
+        "/boletin",
+        { email: value },
+        { auth: false }
+      );
+      setSubscribedEmail(value);
+      setNewsletterMessage(
+        data?.mensaje || "¡Gracias! Te enviamos un correo de bienvenida."
+      );
+      setEmail("");
+    } catch (error) {
+      setNewsletterError(
+        error?.message || "No pudimos registrar tu suscripción. Probá de nuevo."
+      );
+    } finally {
+      setNewsletterSending(false);
+    }
   };
 
   return (
@@ -260,6 +282,7 @@ export default function HomePage() {
                       quitarControlChars(event.target.value).slice(0, MAX.email)
                     );
                     setNewsletterError("");
+                    setNewsletterMessage("");
                   }}
                   aria-describedby={
                     newsletterError ? "newsletter-error" : undefined
@@ -270,10 +293,15 @@ export default function HomePage() {
                     subscribed
                       ? "bg-primary text-[#071510]"
                       : "bg-tertiary-btn hover:bg-tertiary-hover text-white"
-                  }`}
+                  } disabled:opacity-60 disabled:cursor-wait`}
                   type="submit"
+                  disabled={newsletterSending}
                 >
-                  {subscribed ? "¡Registrado!" : "Suscribirme"}
+                  {newsletterSending
+                    ? "Enviando…"
+                    : subscribed
+                      ? "¡Registrado!"
+                      : "Suscribirme"}
                 </button>
               </form>
               {newsletterError ? (
@@ -281,10 +309,10 @@ export default function HomePage() {
                   {newsletterError}
                 </p>
               ) : null}
-              {subscribed ? (
+              {newsletterMessage || subscribed ? (
                 <p className="text-xs text-primary mt-2" role="status">
-                  ¡Gracias! Te vamos a escribir con las novedades de la
-                  temporada.
+                  {newsletterMessage ||
+                    "¡Gracias! Te vamos a escribir con las novedades de la temporada."}
                 </p>
               ) : null}
             </>
